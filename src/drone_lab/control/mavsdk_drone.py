@@ -2,6 +2,7 @@
 
 import asyncio
 import logging
+import math
 import signal
 import time
 from collections.abc import Callable, Iterator
@@ -14,7 +15,7 @@ from mavsdk_grpc.geofence import Point as FencePoint
 from mavsdk_grpc.mission import MissionError, MissionItem, MissionPlan
 from mavsdk_grpc.param import ParamError
 
-from .geo import Point, to_latlon
+from .geo import Point, to_latlon, to_offset
 from .interface import DroneError, DroneState
 from .route import Limits
 
@@ -28,6 +29,9 @@ PARAMS_SETTLE_S = 1.5
 
 # Modos en los que PX4 ya está llevando el dron al suelo.
 GOING_DOWN = ("RETURN_TO_LAUNCH", "LAND")
+
+# Modos en los que este programa puede dar órdenes. En cualquier otro manda PX4 o un piloto.
+OURS = ("MISSION", "HOLD")
 
 
 @contextmanager
@@ -54,6 +58,7 @@ class MavsdkDrone:
         self._tasks: list[asyncio.Task] = []
         self._last_position_at: float | None = None
         self._home: Point | None = None  # latitud, longitud
+        self._home_amsl_m = 0.0          # altura de casa sobre el nivel del mar
         self._route_size = 0
         self._route_active = False
         self.state = DroneState()
@@ -175,12 +180,66 @@ class MavsdkDrone:
         except MissionError as error:
             raise DroneError(f"PX4 no inició la ruta: {error}") from error
 
-    async def wait_route_end(self, timeout_s: float) -> bool:
-        """True si recorrió todos los puntos; False si PX4 la cortó por seguridad."""
-        await self._wait_for(
-            lambda s: s.waypoint >= self._route_size or s.flight_mode in GOING_DOWN or s.armed is False,
-            timeout_s, "fin de la ruta",
-        )
+    @property
+    def in_control(self) -> bool:
+        return self.state.armed is True and self.state.flight_mode in OURS
+
+    async def go_to(self, point: Point, altitude_m: float, yaw_deg: float, timeout_s: float = 20) -> bool:
+        """Deja la ruta en pausa, va a un punto y se queda mirando a `yaw_deg`. True si llegó."""
+        if not self.in_control:
+            return False
+        try:
+            # Esta orden pide la altura sobre el nivel del mar, no sobre el despegue.
+            await self._system.action.goto_location(
+                *to_latlon(self._home, point), self._home_amsl_m + altitude_m, yaw_deg)
+        except ActionError as error:
+            raise DroneError(f"PX4 rechazó ir a [{point[0]:.1f}, {point[1]:.1f}]: {error}") from error
+
+        def arrived(s: DroneState) -> bool:
+            here = to_offset(self._home, (s.latitude_deg, s.longitude_deg))
+            turn = (s.yaw_deg - yaw_deg + 180) % 360 - 180
+            return (s.flight_mode == "HOLD" and math.dist(here, point) < 1 and abs(turn) < 5
+                    and math.hypot(s.north_m_s, s.east_m_s) < 0.5)
+
+        end = time.monotonic() + timeout_s
+        # No llegar a tiempo (viento, por ejemplo) no es motivo para abortar la misión.
+        await self._wait_for(lambda s: arrived(s) or not self.in_control or time.monotonic() > end,
+                             timeout_s + 5, "llegada al punto")
+        return self.in_control and arrived(self.state)
+
+    async def resume_route(self) -> None:
+        """Continúa hacia el punto que tocaba. Si PX4 tomó el control entretanto, no hace nada."""
+        if not self.in_control:
+            return
+        try:
+            await self._system.mission.start_mission()
+        except MissionError as error:
+            raise DroneError(f"PX4 no reanudó la ruta: {error}") from error
+        await self._wait_for(lambda s: s.flight_mode != "HOLD", 5, "reanudar la ruta")
+        log.info("Ruta reanudada hacia el punto %d", self.state.waypoint + 1)
+
+    async def wait_route_end(
+        self, timeout_s: float, interrupt: Callable[[], bool] | None = None
+    ) -> bool | None:
+        """True si recorrió todos los puntos; False si PX4 la cortó por seguridad.
+
+        Con `interrupt`, devuelve None en cuanto esa función diga que hay algo que hacer antes.
+        """
+        def ended(s: DroneState) -> bool:
+            return s.waypoint >= self._route_size or s.flight_mode in GOING_DOWN or s.armed is False
+
+        interrupted = False
+
+        def finished(s: DroneState) -> bool:
+            nonlocal interrupted
+            if ended(s):
+                return True
+            interrupted = interrupt is not None and interrupt()
+            return interrupted
+
+        await self._wait_for(finished, timeout_s, "fin de la ruta")
+        if interrupted:
+            return None
         completed = self.state.waypoint >= self._route_size
         self._route_active = False
         if not completed:
@@ -256,6 +315,7 @@ class MavsdkDrone:
             self.state.latitude_deg = p.latitude_deg
             self.state.longitude_deg = p.longitude_deg
             self.state.relative_altitude_m = p.relative_altitude_m
+            self._home_amsl_m = p.absolute_altitude_m - p.relative_altitude_m
             self._last_position_at = time.monotonic()
 
     async def _watch_velocity(self) -> None:

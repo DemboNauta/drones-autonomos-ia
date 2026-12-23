@@ -3,20 +3,14 @@
 import json
 import math
 from dataclasses import dataclass
-from datetime import datetime
 from pathlib import Path
 
 from drone_lab.control.geo import Point, to_latlon, to_offset
 from drone_lab.control.route import Route
 from drone_lab.control.telemetry_log import TelemetryTrack
 
-from .geolocate import locate
-from .tracker import Event, EventTracker, Observation
-
-
-# Al despegar, el rumbo sale solo de la brújula, y en este simulador falla 6 o 7 grados: a 20 m, más de
-# 2 m de error. Al avanzar, PX4 lo corrige comparándolo con el GPS. Hasta entonces no se sitúa nada.
-HEADING_SETTLED_M = 5.0
+from .finder import EventFinder, seconds
+from .tracker import SAME_OBJECT_M, Event
 
 
 @dataclass
@@ -35,6 +29,7 @@ class Mission:
     landed: bool
     events: list[Event]
     unlocated: int             # detecciones cortadas, lejanas, a baja altura o con rumbo aún dudoso
+    inspections: list[dict]    # paradas del hito 5; vacía si se voló sin reacción
 
     @property
     def completed(self) -> bool:
@@ -42,39 +37,28 @@ class Mission:
 
     @property
     def duration_s(self) -> float:
-        return _seconds(self.ended_utc) - _seconds(self.started_utc)
+        return seconds(self.ended_utc) - seconds(self.started_utc)
 
     @property
     def distance_m(self) -> float:
         return sum(math.dist(a, b) for a, b in zip(self.track, self.track[1:]))
 
+    def inspection(self, event: Event) -> bool | None:
+        """True = visto de cerca, False = se paró y no lo confirmó, None = no se paró."""
+        results = [i["confirmed"] for i in self.inspections if i["label"] == event.label
+                   and math.dist((i["north_m"], i["east_m"]), event.position) <= SAME_OBJECT_M]
+        return any(results) if results else None
+
     def latlon(self, event: Event) -> Point:
         return to_latlon(self.home, event.position)
 
 
-def _seconds(time_utc: str) -> float:
-    return datetime.fromisoformat(time_utc).timestamp()
-
-
 def find_events(lines: list[dict], telemetry: TelemetryTrack, home: Point) -> tuple[list[Event], int]:
-    """Cruza cada imagen con la posición del dron en ese instante. Devuelve eventos y descartes."""
-    tracker, unlocated, heading_ok = EventTracker(), 0, False
+    """Eventos de una misión ya terminada, y cuántas detecciones no se pudieron situar."""
+    finder = EventFinder(telemetry, home)
     for line in lines:
-        pose = telemetry.pose_at(line["time_utc"])
-        if pose:
-            drone = to_offset(home, (pose["latitude_deg"], pose["longitude_deg"]))
-            heading_ok = heading_ok or math.hypot(*drone) > HEADING_SETTLED_M
-        seen = []
-        for d in line["detections"]:
-            position = locate(d["label"], d["box"], pose, home) if pose and heading_ok else None
-            if position is None:
-                unlocated += 1
-                continue
-            seen.append((d["label"], Observation(
-                line["time_utc"], _seconds(line["time_utc"]), position, math.dist(drone, position),
-                d["confidence"], tuple(d["box"]), line["image"])))
-        tracker.add(seen)
-    return tracker.events, unlocated
+        finder.add(line)
+    return finder.events, finder.unlocated
 
 
 def load_mission(folder: Path, route: Route, laps: int) -> Mission:
@@ -87,6 +71,7 @@ def load_mission(folder: Path, route: Route, laps: int) -> Mission:
     # Casa = donde estaba al armar.
     home = (float(flown[0]["latitude_deg"]), float(flown[0]["longitude_deg"]))
     events, unlocated = find_events([json.loads(line) for line in detections], telemetry, home)
+    stops = folder / "telemetry.inspections.jsonl"
     last = telemetry.rows[-1]
     batteries = [float(r["battery_percent"]) for r in flown if r["battery_percent"]]
     return Mission(
@@ -104,4 +89,6 @@ def load_mission(folder: Path, route: Route, laps: int) -> Mission:
         landed=last["landed_state"] == "ON_GROUND" and last["armed"] == "False",
         events=events,
         unlocated=unlocated,
+        inspections=[json.loads(line) for line in stops.read_text(encoding="utf-8").splitlines()]
+        if stops.is_file() else [],
     )

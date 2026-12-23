@@ -59,7 +59,7 @@ def _median(observations: list[Observation]) -> Point:
 
 
 class EventTracker:
-    """Se alimenta imagen a imagen, así que también servirá para reaccionar en pleno vuelo."""
+    """Se alimenta imagen a imagen, así que también sirve para reaccionar en pleno vuelo."""
 
     def __init__(self) -> None:
         self._events: list[Event] = []

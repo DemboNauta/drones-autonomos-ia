@@ -3,9 +3,9 @@
 Laboratorio de autonomía para drones en simulación: un dron que patrulla un perímetro, detecta
 personas y vehículos y genera un parte de misión. Proyecto civil y educativo, sin hardware real.
 
-**Estado:** MVP completo (hitos 1 a 4). El dron patrulla un perímetro dentro de unos límites de seguridad,
-detecta personas y vehículos con YOLO, calcula dónde están y genera un parte de misión. Ver el
-[roadmap](docs/08-roadmap.md).
+**Estado:** hitos 1 a 5 completos. El dron patrulla un perímetro dentro de unos límites de seguridad, detecta
+personas y vehículos con YOLO, se para a mirar de cerca lo que encuentra, calcula dónde está y genera un parte de
+misión. Ver el [roadmap](docs/08-roadmap.md).
 
 ![Detecciones durante una patrulla](docs/img/deteccion.jpg)
 
@@ -21,11 +21,13 @@ Requisitos: Windows 11, GPU NVIDIA, WSL2 y Docker Desktop ([instalación paso a 
 .\scripts\fly.ps1            # despega a 10 m, espera 20 s y aterriza
 .\scripts\patrol.ps1         # patrulla el perímetro y vuelve a casa
 .\scripts\patrol.ps1 -Vision # igual, con detección y parte de misión
+.\scripts\patrol.ps1 -React  # y además se para a inspeccionar lo que encuentra
 .\scripts\stop.ps1           # parar todo
 .\scripts\smoke-hito1.ps1    # prueba completa del hito 1
 .\scripts\smoke-hito2.ps1    # prueba del hito 2: seis vuelos en paralelo
 .\scripts\smoke-hito3.ps1    # prueba del hito 3: detección y rendimiento
 .\scripts\smoke-hito4.ps1    # prueba del hito 4: eventos, posiciones y parte
+.\scripts\smoke-hito5.ps1    # prueba del hito 5: reacción en vuelo
 ```
 
 ## Documentación
@@ -52,6 +54,7 @@ src/drone_lab/
   control/    vuelo y telemetría
   perception/ cámara y YOLO
   events/     eventos, SQLite y parte de misión
+  autonomy/   decisiones en vuelo: qué inspeccionar y desde dónde
 scripts/      arranque, parada y comprobación
 docker/       imágenes de control y de percepción
 tests/        tests unitarios y vuelos que fuerzan los límites

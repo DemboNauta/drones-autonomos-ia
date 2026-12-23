@@ -133,13 +133,37 @@ el GPS. Un coche a 21 m salía desviado 2,6 m; ignorando esas imágenes, 0,3-0,6
 
 ## D21. Parte calculado al aterrizar
 
-**Alternativa:** registrar eventos en vuelo. Descartada en el MVP: necesita enviar telemetría en directo al detector. Hará
-falta para reaccionar, y será el primer paso después del MVP.
+**Alternativa:** registrar eventos en vuelo. Descartada en el MVP. Desde el hito 5 también se calculan en vuelo para
+reaccionar ([D23](#d23-udp-local-entre-percepción-y-control)), pero el parte se sigue haciendo en tierra: se puede repetir.
 
 ## D22. Parte en HTML de un solo archivo
 
 Lleva dentro imágenes y mapa: se puede enviar o archivar sin perder nada, y no necesita internet. El Markdown se genera
 también porque se lee en cualquier editor.
+
+## D23. UDP local entre percepción y control
+
+**Alternativas:** que el control lea `detections.jsonl` mientras se escribe, un gestor de mensajes (ZeroMQ, MQTT) o ROS 2.
+Un mensaje UDP con JSON no añade dependencias, tarda menos que mirar un archivo cada poco y no bloquea a la percepción si nadie
+escucha. **Coste:** puede perderse algún mensaje, y solo sirve dentro de la misma máquina. Con ROS 2 se sustituiría por un topic.
+
+## D24. Pausar la misión de PX4, no volarla nosotros
+
+**Alternativa:** modo Offboard, con nuestro programa mandando consignas sin parar. Aquí PX4 sigue llevando la ruta y solo se le
+pide ir a un punto y reanudarla. Si el programa muere en plena parada, PX4 se queda quieto, detecta que falta el enlace y
+vuelve. Seguir a algo en movimiento sí necesitará Offboard.
+
+## D25. PX4 y el piloto mandan más que la reacción
+
+Antes de cada orden se mira el modo de vuelo, y se calla si no es `MISSION` ni `HOLD`. Pero PX4 informa de su modo una vez por
+segundo: una orden podría cruzarse con una vuelta por batería recién decidida y anularla. Por eso no se empieza ninguna parada
+con menos de 10 puntos sobre el umbral de vuelta. **Límite:** el cruce sigue siendo posible, por menos de un segundo, si es una
+persona quien toma el mando.
+
+## D26. Acercarse en línea recta y sin cambiar de altura
+
+El objeto queda centrado en la imagen y el movimiento es fácil de comprobar contra la geovalla. **Coste:** no hay detección de
+obstáculos. Vale en este mundo, que está despejado; en uno real habría que limitar las paradas o añadir sensores.
 
 ## Dos capas de seguridad
 

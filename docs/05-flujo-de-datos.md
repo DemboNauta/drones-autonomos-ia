@@ -85,7 +85,7 @@ incluye lo que tarda Gazebo en dibujarla y enviarla.
 | Columna | Significado |
 |---|---|
 | `time_utc`, `elapsed_s` | Hora UTC y segundos desde el inicio del registro |
-| `phase` | `preflight`, `takeoff`, `hover`, `land`, `patrol`, `return` o `done` |
+| `phase` | `preflight`, `takeoff`, `hover`, `land`, `patrol`, `inspect`, `return` o `done` |
 | `latitude_deg`, `longitude_deg` | Posición global |
 | `relative_altitude_m` | Altura sobre el punto de despegue |
 | `north_m_s`, `east_m_s`, `down_m_s` | Velocidad. `down` negativo = subiendo |
@@ -112,14 +112,40 @@ flowchart LR
 La clave de unión es la hora UTC, que llevan ambos archivos. La telemetría va a 10 Hz y la cámara a 15, así que casi nunca
 coinciden: se interpola entre las dos filas vecinas.
 
+## Reacción en vuelo (funciona)
+
+```mermaid
+sequenceDiagram
+  participant W as watch.py
+  participant I as Inspector
+  participant N as patrol.py
+  participant P as PX4
+  loop cada imagen
+    W->>I: detecciones por UDP, aunque estén vacías
+    I->>I: sitúa y agrupa con la telemetría de ese instante
+  end
+  N->>I: ¿algo que atender?
+  I-->>N: sí
+  N->>P: ir al punto de vista (pausa la ruta)
+  P-->>N: llegada
+  I->>I: observa 4 s: ¿confirmado?
+  N->>P: reanudar la ruta
+  Note over N,P: si el modo pasa a RETURN_TO_LAUNCH, no se manda nada más
+```
+
+Una imagen espera en la cola hasta que hay telemetría posterior a ella, porque la posición se interpola entre dos muestras.
+Son como mucho 100 ms.
+
 ## Carpeta de una misión
 
 | Archivo | Contenido |
 |---|---|
 | `telemetry.csv` | El vuelo, 10 filas por segundo |
+| `telemetry.inspections.jsonl` | Las paradas, si se voló con `-React`: dónde, si llegó, en cuántas imágenes se vio y si se confirmó |
 | `detections.jsonl`, `frames/` | Lo que vio YOLO |
 | `metrics.json` | FPS y latencias |
 | `report.md`, `report.html` | El parte |
 
 `data/missions.db` está fuera porque reúne todas las misiones. La tabla `events` guarda, para cada uno: tipo, primera y última
-hora, avistamientos, imágenes, confianza máxima, posición e imagen.
+hora, avistamientos, imágenes, confianza máxima, posición, imagen e
+`inspected` (1 confirmado de cerca, 0 sin confirmar, vacío si no hubo parada).

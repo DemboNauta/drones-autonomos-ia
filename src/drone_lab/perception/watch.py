@@ -14,6 +14,7 @@ import cv2
 import numpy as np
 
 from .camera import CameraError, Frame, GazeboCamera
+from .feed import FeedSender
 from .detector import MIN_CONFIDENCE, Detection, YoloDetector, annotate
 
 log = logging.getLogger("vision")
@@ -22,31 +23,34 @@ SAVE_EVERY_S = 1.0  # como mucho un frame anotado por segundo, para no llenar el
 
 
 class Output:
-    """Carpeta de resultados: detections.jsonl, frames/ y metrics.json."""
+    """Carpeta de resultados (detections.jsonl, frames/ y metrics.json) y envío en vivo al control."""
 
     def __init__(self, folder: Path) -> None:
         self._folder = folder
         (folder / "frames").mkdir(parents=True, exist_ok=True)
         self._file = (folder / "detections.jsonl").open("w", encoding="utf-8")
+        self._feed = FeedSender()
         self._last_save = 0.0
         self.saved = 0
 
     def write(self, frame: Frame, detections: list[Detection]) -> None:
-        if not detections:
-            return
         name = None
-        if frame.received_at - self._last_save >= SAVE_EVERY_S:
+        if detections and frame.received_at - self._last_save >= SAVE_EVERY_S:
             name = f"frames/{self.saved:04d}.jpg"
             cv2.imwrite(str(self._folder / name), annotate(frame.image, detections))
             self._last_save = frame.received_at
             self.saved += 1
-        self._file.write(json.dumps({
+        line = {
             "time_utc": datetime.fromtimestamp(frame.received_at, timezone.utc).isoformat(timespec="milliseconds"),
             "sim_time_s": round(frame.sim_time_s, 3),
             "image": name,
             "detections": [{"label": d.label, "class": d.coco_class,
                             "confidence": round(d.confidence, 3), "box": d.box} for d in detections],
-        }) + "\n")
+        }
+        self._feed.send(line)  # todas, también las vacías: hacen de latido
+        if not detections:
+            return
+        self._file.write(json.dumps(line) + "\n")
         self._file.flush()
 
     def close(self, metrics: dict) -> None:

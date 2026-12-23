@@ -36,6 +36,11 @@ def is_cut(box: list[int], camera: Camera = Camera()) -> bool:
             or x2 > camera.width - EDGE_PX or y2 > camera.height - EDGE_PX)
 
 
+def centered_distance_m(label: str, altitude_m: float, camera: Camera = Camera()) -> float:
+    """Distancia horizontal a la que el objeto sale en el centro de la imagen, con el dron nivelado."""
+    return (altitude_m + camera.height_above_home_m - HALF_HEIGHT_M[label]) / math.tan(camera.tilt_down_rad)
+
+
 def body_to_world(v: Vector, roll: float, pitch: float, yaw: float) -> Vector:
     """(delante, derecha, abajo) del dron -> (norte, este, abajo). Ángulos en radianes."""
     x, y, z = v

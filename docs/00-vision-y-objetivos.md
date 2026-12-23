@@ -25,9 +25,15 @@ Un dron **simulado** que vigila e inspecciona un perímetro por sí mismo:
 | 3 | Detectar personas y vehículos, midiendo FPS y latencia |
 | 4 | Registrar eventos y generar el parte de misión |
 
+## Después del MVP
+
+| Hito | Resultado |
+|---|---|
+| 5 | Reaccionar en vuelo: pararse a mirar de cerca cada persona o vehículo y seguir la ruta |
+
 ## Qué queda fuera de momento
 
-- **Seguir objetivos y reaccionar a detecciones.** Va justo después del MVP.
+- **Seguir objetivos en movimiento.** Es el siguiente paso.
 - **ROS 2, navegación sin GPS y órdenes en lenguaje natural (MCP).** La arquitectura los tiene en cuenta.
 - **Hardware real.** Volar de verdad exige además normativa, seguro y pruebas de seguridad.
 - **Identificar personas.** El sistema distingue "persona" de "vehículo", no quién es quién.

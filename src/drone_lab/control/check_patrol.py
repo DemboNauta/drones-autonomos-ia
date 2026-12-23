@@ -78,8 +78,10 @@ def check(rows: Rows, route: Route, scenario: str, laps: int = 1) -> Results:
         passes = closest_passes(flying, route.path(laps), 1.5)
         results.append((f"pasa a < 1,5 m de los {total} puntos, en orden", max(passes) <= 1.5,
                         ", ".join(f"{d:.2f}" for d in passes) + " m"))
-    if scenario in ("battery", "cancel"):
-        results.append(("la ruta se corta antes del final", 0 < reached < total, f"{reached} de {total} puntos"))
+    if scenario in ("battery", "cancel", "takeover"):
+        # En "takeover" se corta en la primera parada, que puede llegar antes del primer punto.
+        least = 0 if scenario == "takeover" else 1
+        results.append(("la ruta se corta antes del final", least <= reached < total, f"{reached} de {total} puntos"))
     if scenario == "battery" and returning:
         level = float(returning[0]["battery_percent"])
         results.append(("vuelve al llegar al umbral de batería",
@@ -90,7 +92,7 @@ def check(rows: Rows, route: Route, scenario: str, laps: int = 1) -> Results:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("scenario", choices=["patrol", "fence", "altitude", "battery", "cancel"])
+    parser.add_argument("scenario", choices=["patrol", "fence", "altitude", "battery", "cancel", "takeover"])
     parser.add_argument("csv", type=Path)
     parser.add_argument("--route", type=Path, default=Path("missions/perimetro.toml"))
     parser.add_argument("--laps", type=int, default=1)

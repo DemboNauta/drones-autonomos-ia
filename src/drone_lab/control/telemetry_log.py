@@ -11,6 +11,7 @@ from pathlib import Path
 from .interface import DroneState
 
 POSE = ("latitude_deg", "longitude_deg", "relative_altitude_m", "yaw_deg", "pitch_deg", "roll_deg")
+EMPTY = (None, "")  # sin dato, en memoria y en el CSV. Un 0.0 sí es un dato.
 COLUMNS = ["time_utc", "elapsed_s", "phase", *(f.name for f in fields(DroneState))]
 
 
@@ -22,6 +23,7 @@ class TelemetryLog:
         self.phase = "init"  # etiqueta cada fila con la fase de la misión
         self._state = state
         self._period_s = 1 / rate_hz
+        self.track = TelemetryTrack()  # lo mismo, en memoria, para consultarlo en vuelo
 
     async def __aenter__(self) -> "TelemetryLog":
         self.path.parent.mkdir(parents=True, exist_ok=True)
@@ -45,21 +47,36 @@ class TelemetryLog:
             await asyncio.sleep(self._period_s)
 
     def _write_row(self) -> None:
-        self._writer.writerow({
+        row = {
             "time_utc": datetime.now(timezone.utc).isoformat(timespec="milliseconds"),
             "elapsed_s": round(time.monotonic() - self._start, 3),
             "phase": self.phase,
             **asdict(self._state),
-        })
+        }
+        self._writer.writerow(row)
+        self.track.append(row)
 
 
 class TelemetryTrack:
-    """Telemetría grabada, para saber cómo estaba el dron en un instante dado."""
+    """Telemetría de un CSV, o de un vuelo en marcha, para saber cómo estaba el dron en un instante."""
 
-    def __init__(self, path: Path) -> None:
-        with path.open(encoding="utf-8") as file:
-            self.rows = [r for r in csv.DictReader(file) if r["relative_altitude_m"]]
-        self._times = [datetime.fromisoformat(r["time_utc"]).timestamp() for r in self.rows]
+    def __init__(self, path: Path | None = None) -> None:
+        self.rows: list[dict] = []
+        self._times: list[float] = []
+        if path:
+            with path.open(encoding="utf-8") as file:
+                for row in csv.DictReader(file):
+                    self.append(row)
+
+    def append(self, row: dict) -> None:
+        if row["relative_altitude_m"] not in EMPTY:
+            self.rows.append(row)
+            self._times.append(datetime.fromisoformat(row["time_utc"]).timestamp())
+
+    @property
+    def last_s(self) -> float:
+        """Instante de la última fila, en segundos Unix."""
+        return self._times[-1] if self._times else 0.0
 
     def pose_at(self, time_utc: str) -> dict[str, float] | None:
         """Posición y orientación en ese instante, interpolando entre las dos filas vecinas.
@@ -71,7 +88,7 @@ class TelemetryTrack:
         if not 0 < i < len(self.rows) or self._times[i] - self._times[i - 1] > 0.5:
             return None
         before, after = self.rows[i - 1], self.rows[i]
-        if not all(row[name] for row in (before, after) for name in POSE):
+        if any(row[name] in EMPTY for row in (before, after) for name in POSE):
             return None
         ratio = (wanted - self._times[i - 1]) / (self._times[i] - self._times[i - 1])
         pose = {}

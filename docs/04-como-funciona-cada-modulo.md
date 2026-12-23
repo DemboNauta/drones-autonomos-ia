@@ -35,6 +35,10 @@ Ideas importantes:
   peor que saber que no la hay.
 - **`upload_route`** se llama en tierra. Si PX4 rechaza la ruta, el dron ni se arma.
 - **`wait_route_end`** distingue "completada" de "PX4 la cortó".
+- **`go_to`** pausa la ruta, va a un punto y se queda mirando hacia un rumbo. No llegar a tiempo no es un error: se
+  devuelve `False` y la misión sigue.
+- **`resume_route`** continúa hacia el punto que tocaba.
+- **`in_control`** dice si el modo de vuelo permite dar órdenes. Las dos anteriores no hacen nada si es falso.
 - **`return_home`** no manda nada si PX4 ya está bajando: con batería de emergencia, pedirle volver sería
   peor.
 
@@ -52,9 +56,9 @@ Un grado de longitud mide menos cuanto más lejos del ecuador, de ahí el coseno
 
 ## `control/patrol.py`
 
-La misión del hito 2.
+La misión del hito 2, ampliada en el 5.
 
-- **Entra:** `--route`, `--laps`, `--csv`.
+- **Entra:** `--route`, `--laps`, `--csv`, `--react`.
 - **Sale:** el vuelo, el CSV y un código: 0 completa, 1 fallo, 2 cortada por PX4, 130 cancelada. Un `--route`
   inválido también da 2, sin llegar a volar.
 
@@ -144,6 +148,11 @@ Descarga modelos 3D y pesos con versión fija, y rechaza cualquier archivo cuyo 
   aparecen en la misma imagen se unen.
 - **Posición final:** mediana de la cuarta parte de observaciones más cercanas.
 
+## `events/finder.py`
+
+`EventFinder` une una imagen con la posición del dron en ese instante y alimenta el agrupador. Lo usan el parte, en tierra,
+y la reacción, en vuelo: así ambos entienden lo mismo por "evento".
+
 ## `events/mission.py` y `events/store.py`
 
 `mission.py` lee la carpeta del vuelo y junta telemetría y detecciones. `store.py` guarda dos tablas, `missions` y
@@ -159,3 +168,26 @@ Descarga modelos 3D y pesos con versión fija, y rechaza cualquier archivo cuyo 
 
 Compara los eventos guardados con la posición real de cada objeto en `patrulla.sdf`: que estén todos, una vez cada
 uno, a menos de 2 m, con captura y en el parte.
+
+## `perception/feed.py`
+
+- **Entra:** el resultado de cada imagen, también cuando no hay nada.
+- **Sale:** un mensaje UDP con JSON hacia el control, y la cola en la que este los recoge.
+- **Por qué UDP:** si nadie escucha o se pierde un mensaje, la percepción no se detiene. La imagen siguiente llega en 70 ms.
+
+## `autonomy/reaction.py`
+
+- **Entra:** los mensajes de la percepción, la telemetría en memoria y la ruta.
+- **Sale:** órdenes al dron y `telemetry.inspections.jsonl`, una línea por parada.
+- **`plan_view`** elige dónde ponerse: a la distancia a la que el objeto queda en el centro de la imagen (unos 13,5 m a 12 m
+  de altura), acercándose o alejándose en línea recta. Rechaza el punto si ir, seguir la ruta o volver a casa desde él
+  pasaría a menos de 5 m de la geovalla.
+- **`next_target`** elige el evento sin atender más cercano. No para si queda poca batería (umbral de vuelta más 10 puntos) ni
+  si se agotó el máximo de paradas. Un objeto lejano espera: la ruta quizá se acerque.
+- **"Confirmado"** significa que, parado delante, el objeto aparece en al menos la mitad de las imágenes. Un error pasajero
+  de YOLO visto de lejos no lo consigue.
+
+## `autonomy/check_reaction.py`
+
+Compara cada parada con la posición real del objeto y con hacia dónde miraba el dron. Con `--takeover` juzga otra cosa: que,
+cuando se ordena volver en plena parada, el programa no recupere el mando.

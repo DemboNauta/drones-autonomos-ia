@@ -163,10 +163,10 @@ def test_nothing_is_located_until_heading_settles(tmp_path):
     assert len(find_events([line(3.5 + i / 100) for i in range(15)], track_, HOME)[0]) == 1
 
 
-def mission(events, reached=5):
+def mission(events, reached=5, inspections=()):
     return Mission("prueba", load_route(Path("missions/perimetro.toml")), "2026-01-01T10:00:00.000+00:00",
                    "2026-01-01T10:01:30.000+00:00", HOME, [(0, 0), (20, 0), (0, 0)], 12.1, 100, 90, reached, 5,
-                   True, events, 0)
+                   True, events, 0, list(inspections))
 
 
 def make_event(label, position, image="a.jpg"):
@@ -208,6 +208,21 @@ def test_good_mission_passes(tmp_path):
 ])
 def test_bad_missions_fail(tmp_path, change, reason):
     assert any(reason in name for name in judge(tmp_path, **change))
+
+
+def test_inspections_reach_the_report_and_an_old_database(tmp_path):
+    events = track([[seen("persona", (10, 5), t / 15), seen("vehiculo", (-8, 3), t / 15)] for t in range(9)])
+    stop = {"label": "persona", "north_m": 10.4, "east_m": 5, "confirmed": True}
+    m, path = mission(events, inspections=[stop]), tmp_path / "old.db"
+    save(m, path)
+    with closing(sqlite3.connect(path)) as db:  # como la dejaba el hito 4
+        db.execute("ALTER TABLE events DROP COLUMN inspected")
+        db.commit()
+    save(m, path)
+    with closing(sqlite3.connect(path)) as db:
+        assert dict(db.execute("SELECT label, inspected FROM events")) == {"persona": 1, "vehiculo": None}
+    text = to_markdown(m)
+    assert "| Confirmado |" in text and "| No |" in text and "| Paradas para inspeccionar | 1 |" in text
 
 
 def test_report_does_not_hide_an_interrupted_mission(tmp_path):

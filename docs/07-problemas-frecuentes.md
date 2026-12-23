@@ -29,6 +29,9 @@
 | V | Posición desviada 2-3 m | Rumbo aún sin corregir tras despegar | Resuelto ([D20](06-decisiones.md)) |
 | V | La imagen de percepción se reconstruye entera sin haberla tocado | Git cambió los finales de línea y Docker perdió la caché | Resuelto en `.gitattributes` |
 | P | `el dron no llegó a armar` al generar el parte | El vuelo falló antes de despegar | Mira los mensajes de `patrol.ps1` |
+| P | `La percepción no envía nada` | `patrol --react` lanzado sin percepción | Usa `patrol.ps1 -React`, que arranca ambas |
+| P | `La percepción no responde: se patrulla a ciegas` | YOLO murió o se atascó en vuelo | La patrulla termina sola. Mira el log de percepción |
+| P | Un objeto detectado no recibe parada | Lejos, pegado a la geovalla, con poca batería o agotado `max_stops` | Es lo previsto. Revisa `[react]` en la ruta |
 | V | La primera construcción tarda unos 15 minutos | PyTorch con CUDA ocupa varios GB | Normal. Las siguientes usan la caché |
 | P | `no coincide con el SHA-256 esperado` | El archivo cambió en origen o llegó cortado | Repite. Si persiste, no lo uses y revisa el origen |
 | P | `No aparece ninguna cámara en Gazebo` | El simulador se arrancó con una versión anterior | `stop.ps1` y `start.ps1` |

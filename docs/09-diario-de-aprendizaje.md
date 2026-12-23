@@ -201,7 +201,7 @@ cuyo parte dice "Interrumpida en el punto 5 de 13".
 2. Pasa el ratón por los puntos del mapa.
 3. En `tracker.py`, sube `SAME_OBJECT_M` a 10 y rehaz el parte ([cómo](03-instalacion-y-arranque.md#ver-los-resultados-de-una-misión)).
    ¿Cuántas personas quedan y por qué?
-4. En `mission.py`, pon `HEADING_SETTLED_M = 0` y mira cuánto se mueve el coche del este.
+4. En `finder.py`, pon `HEADING_SETTLED_M = 0` y mira cuánto se mueve el coche del este.
 5. Vacía la batería en 100 s, patrulla con `-Laps 3 -Vision` y lee el resultado del parte.
 
 ### Comprobación
@@ -221,4 +221,56 @@ Porque el mismo error de ángulo desplaza más cuanto más lejos está el objeto
 
 No tal cual: necesita la posición verdadera de cada objeto, que aquí da el simulador. En la realidad habría que medirla
 antes con un GPS preciso.
+</details>
+
+## Hito 5 · Reaccionar en vuelo (23-12-2026)
+
+### Resultado medido
+
+Última ejecución de `smoke-hito5.ps1`, cuatro vuelos:
+
+| Vuelo | Resultado |
+|---|---|
+| Con objetivos | 7 de 7 inspeccionados y confirmados, una parada por objeto. Ruta completa |
+| Mundo vacío | 0 paradas. Ruta completa |
+| Batería que se vacía en 100 s | 3 paradas; PX4 vuelve a casa por batería y aterriza |
+| Vuelta ordenada en plena parada | El programa cede el mando y el dron vuelve |
+
+Al observar, el dron miraba al objeto con un desvío máximo de 4,4 grados. Error de posición: 0,59 m de media y 1,07 m el peor,
+algo más que patrullando sin paradas (0,36 y 0,71). No se ha investigado la causa.
+
+### Qué se aprende
+
+- **Percibir, decidir, actuar.** Es la primera vez que lo que ve la cámara cambia lo que hace el dron.
+- **Lo difícil es saber cuándo callar.** Dar la orden de acercarse es una llamada. Asegurarse de no pisar a PX4 llevó más
+  código y una prueba propia.
+- **El silencio tiene que significar algo.** Por eso la percepción habla aunque no vea nada.
+- **Un juez también se equivoca.** El primer vuelo con vuelta forzada salió bien y suspendió: el criterio, heredado de otra
+  prueba, exigía haber pasado antes por un punto de la ruta.
+
+### Pruébalo tú
+
+1. `.\scripts\start.ps1 -Gui` y `.\scripts\patrol.ps1 -React`. Mira las paradas y luego la columna "Visto de cerca" del parte.
+2. En [perimetro.toml](../missions/perimetro.toml), deja `labels = ["persona"]`. ¿Cuántas paradas hace?
+3. Baja `max_detour_m` a 3. ¿Desde dónde mira ahora los objetos?
+4. En plena parada, ordena volver y comprueba que nadie lo impide:
+   `docker exec drone-lab-sim /opt/px4-gazebo/bin/px4-commander mode auto:rtl`
+5. Durante la patrulla, ejecuta `docker kill drone-lab-perception`. ¿Qué dice el programa? ¿Qué hace el dron?
+
+### Comprobación
+
+<details><summary>1. ¿Por qué cada detección se sitúa con la posición del dron en el instante de la foto y no con la actual?</summary>
+
+Porque entre ambas pasan décimas de segundo. A 5 m/s, 0,2 s son un metro de error, y girando es peor.
+</details>
+
+<details><summary>2. ¿Por qué no se empieza una parada con la batería justo por encima del umbral de vuelta?</summary>
+
+Porque PX4 podría decidir volver mientras nuestra orden va de camino, y la orden anularía la vuelta. El margen evita que ambas
+cosas coincidan.
+</details>
+
+<details><summary>3. ¿Qué pasa si nuestro programa muere mientras el dron observa?</summary>
+
+PX4 está en `HOLD`, así que se queda quieto. Al perder el enlace activa su failsafe y vuelve a casa, como en el hito 2.
 </details>

@@ -97,6 +97,17 @@ seguir esa línea hasta el suelo: ahí está el objeto. Hacen falta:
 Todo del **mismo instante**. Dos trampas: los errores de ángulo crecen con la distancia (6 grados a 20 m son 2 m), y se
 supone que el suelo es plano.
 
+## Reaccionar: percibir, decidir, actuar
+
+Hasta el hito 4 el dron miraba y volaba por separado. Cerrar el bucle es usar lo que ve para decidir qué hace. Tres ideas:
+
+- **Decidir con datos algo viejos.** Entre la foto y la orden pasan décimas de segundo, y a 5 m/s eso son metros. Por eso
+  cada detección se sitúa con la posición que tenía el dron *en el instante de la foto*, no con la actual.
+- **Latido.** La percepción envía un mensaje por imagen aunque no vea nada. Si solo hablase al detectar, "no hay nada" y
+  "estoy muerta" sonarían igual.
+- **Ceder el mando.** Puede haber tres jefes: nuestro programa, los failsafes de PX4 y un piloto. Un programa que repite sus
+  órdenes sin mirar el modo de vuelo puede anular una vuelta de emergencia.
+
 ## SQLite
 
 Base de datos en un solo archivo, sin servidor. Se consulta con SQL. La usamos para comparar misiones; para leer una
@@ -138,6 +149,8 @@ porque congela también la telemetría; se usa `await asyncio.sleep()`.
 | CUDA | Plataforma de NVIDIA para calcular en la GPU |
 | EGL | Forma de dibujar con la GPU sin tener pantalla |
 | Cabeceo (*pitch*) / alabeo (*roll*) | Inclinación hacia delante o atrás / hacia los lados |
+| Inspección | Parada para mirar de cerca un evento durante la patrulla |
+| Latido (*heartbeat*) | Mensaje periódico que solo significa "sigo vivo" |
 | Evento | Un objeto detectado durante la misión, con su posición y horas |
 | Avistamiento | Periodo en que se ve un objeto sin perderlo más de 5 s |
 | Falso positivo | Detectar algo que no existe |

@@ -12,3 +12,10 @@ max_altitude_m = 20
 return_altitude_m = 12        # altura a la que vuelve a casa
 battery_return_percent = 25   # por debajo, vuelve a casa
 battery_land_percent = 10     # por debajo, aterriza donde esté
+
+# Solo se usa al volar con --react: qué merece una parada y cuánto se permite.
+[react]
+labels = ["persona", "vehiculo"]
+observe_s = 4          # tiempo parado mirando cada objeto
+max_detour_m = 15      # cuánto puede apartarse en cada parada
+max_stops = 10         # por misión

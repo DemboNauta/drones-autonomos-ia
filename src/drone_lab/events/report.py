@@ -15,6 +15,7 @@ from .store import save
 from .tracker import Event
 
 NAMES = {"persona": "Persona", "vehiculo": "Vehículo"}
+INSPECTED = {True: "Confirmado", False: "Sin confirmar", None: "No"}
 
 
 def clock(time_utc: str) -> str:
@@ -40,6 +41,7 @@ def summary(mission: Mission) -> list[tuple[str, str]]:
         ("Batería", f"{mission.battery_start:.0f} % → {mission.battery_end:.0f} %"),
         ("Personas", str(count["persona"])),
         ("Vehículos", str(count["vehiculo"])),
+        ("Paradas para inspeccionar", str(len(mission.inspections))),
     ]
 
 
@@ -51,10 +53,12 @@ def event_cells(mission: Mission, number: int, event: Event) -> list[str]:
         f"{clock(event.observations[0].time_utc)} - {clock(event.observations[-1].time_utc)}",
         str(event.sightings), f"{max(o.confidence for o in event.observations):.0%}",
         f"{north:.1f}, {east:.1f}", f"{latitude:.6f}, {longitude:.6f}",
+        INSPECTED[mission.inspection(event)],
     ]
 
 
-HEADERS = ["Evento", "Tipo", "Visto (UTC)", "Avistamientos", "Confianza", "Norte, este (m)", "Latitud, longitud"]
+HEADERS = ["Evento", "Tipo", "Visto (UTC)", "Avistamientos", "Confianza", "Norte, este (m)", "Latitud, longitud",
+           "Visto de cerca"]
 NOTES = ("Posiciones estimadas desde la imagen, suponiendo suelo plano; norte y este se miden desde el despegue. "
          "Un avistamiento es un periodo sin perder el objeto más de 5 s.")
 
