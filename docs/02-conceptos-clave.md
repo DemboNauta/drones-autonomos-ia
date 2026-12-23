@@ -74,7 +74,8 @@ cotidianas con 80 clases; no hemos entrenado nada.
 
 - **Confianza:** cuánto se parece a lo aprendido, no la probabilidad de acertar. YOLO dio un 68 % de
   "persona" a la sombra del dron. Por eso el umbral se elige midiendo.
-- **IoU:** cuánto se solapan dos recuadros, de 0 a 1. Sirve para saber si dos detecciones son el mismo objeto.
+- **Solape:** qué parte de un recuadro cae dentro de otro. Sirve para saber si dos detecciones son el mismo objeto.
+  La medida habitual es **IoU** (superficie común entre total); aquí no bastaba ([D19](06-decisiones.md)).
 - **FPS y latencia no son lo mismo.** FPS es cuántas imágenes por segundo; latencia, cuánto tarda cada una.
   Se puede ir a 15 FPS y ver el mundo con dos segundos de retraso.
 - **p50 y p95:** la mitad de las veces tarda menos que p50, y 95 de cada 100, menos que p95. El p95 enseña los
@@ -82,6 +83,24 @@ cotidianas con 80 clases; no hemos entrenado nada.
 
 La **GPU** hace dos trabajos distintos: **dibujar** lo que ve la cámara (OpenGL, sin pantalla gracias a EGL) y
 **calcular** la red neuronal (CUDA). Que funcione uno no garantiza el otro.
+
+## Geolocalizar: del píxel al suelo
+
+Cada píxel es una **línea recta** que sale de la cámara. Si sabes dónde está el dron y hacia dónde mira, puedes
+seguir esa línea hasta el suelo: ahí está el objeto. Hacen falta:
+
+- **Posición** del dron: latitud, longitud y altura.
+- **Orientación**, con tres ángulos: rumbo (*yaw*), cabeceo (*pitch*, morro arriba o abajo) y alabeo (*roll*,
+  inclinación lateral). La cámara va fija, así que al acelerar el dron se inclina y la cámara con él.
+- **Campo de visión** de la cámara, que dice cuántos grados ocupa cada píxel.
+
+Todo del **mismo instante**. Dos trampas: los errores de ángulo crecen con la distancia (6 grados a 20 m son 2 m), y se
+supone que el suelo es plano.
+
+## SQLite
+
+Base de datos en un solo archivo, sin servidor. Se consulta con SQL. La usamos para comparar misiones; para leer una
+sola basta el parte.
 
 ## ROS 2: el sistema nervioso (futuro)
 
@@ -118,6 +137,9 @@ porque congela también la telemetría; se usa `await asyncio.sleep()`.
 | Pesos | Archivo con lo aprendido por la red (`yolo26m.pt`) |
 | CUDA | Plataforma de NVIDIA para calcular en la GPU |
 | EGL | Forma de dibujar con la GPU sin tener pantalla |
+| Cabeceo (*pitch*) / alabeo (*roll*) | Inclinación hacia delante o atrás / hacia los lados |
+| Evento | Un objeto detectado durante la misión, con su posición y horas |
+| Avistamiento | Periodo en que se ve un objeto sin perderlo más de 5 s |
 | Falso positivo | Detectar algo que no existe |
 | WSL2 | Linux dentro de Windows; Docker Desktop se apoya en él |
 | WSLg | Parte de WSL que muestra ventanas de Linux en Windows |

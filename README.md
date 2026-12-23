@@ -3,10 +3,13 @@
 Laboratorio de autonomía para drones en simulación: un dron que patrulla un perímetro, detecta
 personas y vehículos y genera un parte de misión. Proyecto civil y educativo, sin hardware real.
 
-**Estado:** hitos 1, 2 y 3 de 4 completados. El dron patrulla un perímetro, respeta sus límites de
-seguridad y detecta personas y vehículos con YOLO a 15 FPS. Ver el [roadmap](docs/08-roadmap.md).
+**Estado:** MVP completo (hitos 1 a 4). El dron patrulla un perímetro dentro de unos límites de seguridad,
+detecta personas y vehículos con YOLO, calcula dónde están y genera un parte de misión. Ver el
+[roadmap](docs/08-roadmap.md).
 
 ![Detecciones durante una patrulla](docs/img/deteccion.jpg)
+
+![Mapa y eventos del parte de misión](docs/img/parte.jpg)
 
 ## Arranque rápido
 
@@ -17,11 +20,12 @@ Requisitos: Windows 11, GPU NVIDIA, WSL2 y Docker Desktop ([instalación paso a 
 .\scripts\check.ps1          # ¿está todo vivo?
 .\scripts\fly.ps1            # despega a 10 m, espera 20 s y aterriza
 .\scripts\patrol.ps1         # patrulla el perímetro y vuelve a casa
-.\scripts\patrol.ps1 -Vision # igual, detectando personas y vehículos
+.\scripts\patrol.ps1 -Vision # igual, con detección y parte de misión
 .\scripts\stop.ps1           # parar todo
 .\scripts\smoke-hito1.ps1    # prueba completa del hito 1
 .\scripts\smoke-hito2.ps1    # prueba del hito 2: seis vuelos en paralelo
 .\scripts\smoke-hito3.ps1    # prueba del hito 3: detección y rendimiento
+.\scripts\smoke-hito4.ps1    # prueba del hito 4: eventos, posiciones y parte
 ```
 
 ## Documentación
@@ -47,11 +51,11 @@ simulation/   simulador PX4 + Gazebo: mundo, cámara y arranque
 src/drone_lab/
   control/    vuelo y telemetría
   perception/ cámara y YOLO
-  events/     eventos e informes (hito 4)
+  events/     eventos, SQLite y parte de misión
 scripts/      arranque, parada y comprobación
 docker/       imágenes de control y de percepción
 tests/        tests unitarios y vuelos que fuerzan los límites
-data/         telemetría generada (fuera de git)
+data/         misiones, telemetría y base de datos (fuera de git)
 ```
 
 ## Versiones y documentación oficial

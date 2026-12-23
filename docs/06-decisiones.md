@@ -117,6 +117,30 @@ enteras daban 0,80 o más. Se pide 0,7 a las personas y 0,4 a los vehículos.
 Una línea por imagen: se puede leer aunque el programa muera a medias. Los eventos, que hay que consultar, irán en
 SQLite.
 
+## D19. Duplicados: solape sobre el recuadro pequeño, no IoU
+
+YOLO dio a la vez un coche entero y solo su mitad. Con IoU se parecían un 63 %, por debajo del umbral, y salieron dos
+eventos. Midiendo qué parte del pequeño queda dentro del grande, el resultado es 100 %. **Coste:** un vehículo tapado casi
+por completo por otro se contaría como uno.
+
+Además, el agrupador ya no se fía de una sola imagen: para creer que hay dos objetos juntos exige verlos a la vez en cinco.
+
+## D20. No situar nada hasta que el dron avanza 5 m
+
+Al despegar, PX4 cree mirar 6 o 7 grados más allá de donde mira; pasa también en su mundo original. Al avanzar, lo corrige con
+el GPS. Un coche a 21 m salía desviado 2,6 m; ignorando esas imágenes, 0,3-0,6 m.
+**Coste:** no se registra lo visto únicamente durante el despegue.
+
+## D21. Parte calculado al aterrizar
+
+**Alternativa:** registrar eventos en vuelo. Descartada en el MVP: necesita enviar telemetría en directo al detector. Hará
+falta para reaccionar, y será el primer paso después del MVP.
+
+## D22. Parte en HTML de un solo archivo
+
+Lleva dentro imágenes y mapa: se puede enviar o archivar sin perder nada, y no necesita internet. El Markdown se genera
+también porque se lee en cualquier editor.
+
 ## Dos capas de seguridad
 
 1. **Nuestro código** aterriza (`fly.ps1`) o vuelve a casa (`patrol.ps1`) ante un error o `Ctrl+C`.

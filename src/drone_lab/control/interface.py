@@ -27,6 +27,8 @@ class DroneState:
     east_m_s: float | None = None
     down_m_s: float | None = None             # positivo = bajando
     yaw_deg: float | None = None
+    pitch_deg: float | None = None            # cabeceo; positivo = morro arriba
+    roll_deg: float | None = None             # alabeo; positivo = inclinado a la derecha
     battery_percent: float | None = None      # 0-100
     flight_mode: str | None = None
     landed_state: str | None = None

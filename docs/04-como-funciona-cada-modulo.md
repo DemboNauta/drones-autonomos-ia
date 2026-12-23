@@ -73,7 +73,7 @@ MAVSDK restauraría el enlace y falsearía la prueba.
 - **Entra:** `DroneState` y la fase de la misión.
 - **Sale:** CSV con 10 filas por segundo.
 - **Por qué ritmo fijo:** cada flujo llega a su propia frecuencia; muestrear el estado común da filas
-  comparables. Escribe a disco en cada fila para no perder los datos si algo se cuelga.
+  comparables. `TelemetryTrack` lo relee e interpola entre filas para saber la posición en un instante dado. Escribe a disco en cada fila para no perder los datos si algo se cuelga.
 
 ## `control/hover.py`
 
@@ -128,6 +128,34 @@ nuestra cámara: 1280x720, 15 Hz e inclinada 40° hacia abajo. Docker lo monta e
 
 Descarga modelos 3D y pesos con versión fija, y rechaza cualquier archivo cuyo SHA-256 no coincida.
 
-## `events/`
+## `events/geolocate.py`
 
-Vacío hasta el hito 4.
+- **Entra:** un recuadro, y la posición y orientación del dron en ese instante.
+- **Sale:** `[norte, este]` en metros, o nada si no es fiable: recuadro cortado, dron a menos de 5 m de altura u objeto
+  a más de 60 m.
+- **Lo esencial:** proyecta el centro del recuadro a media altura del objeto. Usar el borde inferior situaría los coches
+  en su lado más cercano, no en su centro.
+
+## `events/tracker.py`
+
+- **Entra:** lo situado en cada imagen.
+- **Sale:** eventos con al menos 5 observaciones.
+- **Cómo agrupa:** misma etiqueta y a menos de 4 m de donde se vio por última vez. Dos eventos vecinos que casi nunca
+  aparecen en la misma imagen se unen.
+- **Posición final:** mediana de la cuarta parte de observaciones más cercanas.
+
+## `events/mission.py` y `events/store.py`
+
+`mission.py` lee la carpeta del vuelo y junta telemetría y detecciones. `store.py` guarda dos tablas, `missions` y
+`events`. Repetir una misión la sustituye, no la duplica.
+
+## `events/report.py`
+
+- **Entra:** la carpeta de la misión, `--route`, `--laps` y `--db`.
+- **Sale:** `report.md`, `report.html` y la base de datos.
+- **Lo esencial:** solo dice "Completada" si la telemetría demuestra que recorrió todos los puntos y acabó en tierra.
+
+## `events/check_events.py`
+
+Compara los eventos guardados con la posición real de cada objeto en `patrulla.sdf`: que estén todos, una vez cada
+uno, a menos de 2 m, con captura y en el parte.

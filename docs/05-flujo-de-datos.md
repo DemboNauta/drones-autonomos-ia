@@ -66,7 +66,7 @@ sequenceDiagram
   participant C as camera.py
   participant Y as detector.py
   participant W as watch.py
-  participant D as data/vision-*
+  participant D as data/mission-*
   G->>C: imagen, 15 por segundo
   Note over C: guarda solo la última
   W->>C: dame la más reciente
@@ -90,19 +90,36 @@ incluye lo que tarda Gazebo en dibujarla y enviarla.
 | `relative_altitude_m` | Altura sobre el punto de despegue |
 | `north_m_s`, `east_m_s`, `down_m_s` | Velocidad. `down` negativo = subiendo |
 | `yaw_deg` | Orientación del morro |
+| `pitch_deg`, `roll_deg` | Cabeceo (positivo = morro arriba) y alabeo (positivo = a la derecha) |
 | `battery_percent` | Batería, de 0 a 100 |
 | `flight_mode` | Modo de PX4 |
 | `landed_state` | `ON_GROUND`, `TAKING_OFF`, `IN_AIR`, `LANDING` |
 | `waypoint` | Puntos de la ruta alcanzados. Vacío si no hay ruta |
 | `armed`, `ready_to_fly` | Motores habilitados; PX4 permite volar |
 
-## Eventos (previsto, hito 4)
+## Eventos y parte (funciona)
 
-Detección + `DroneState` del mismo instante → posición estimada → SQLite → parte.
+```mermaid
+flowchart LR
+  T["telemetry.csv"] -->|posición y ángulos| G["geolocate.py"]
+  D["detections.jsonl"] -->|recuadros| G
+  G -->|metros norte, este| K["tracker.py"]
+  K -->|eventos| S[("missions.db")]
+  K -->|eventos| R["report.md<br/>report.html"]
+  F["frames/"] --> R
+```
 
-Dos puntos delicados:
+La clave de unión es la hora UTC, que llevan ambos archivos. La telemetría va a 10 Hz y la cámara a 15, así que casi nunca
+coinciden: se interpola entre las dos filas vecinas.
 
-- **"Del mismo instante":** cruzar una imagen con una posición posterior desplaza el evento en el mapa. El CSV y
-  las detecciones llevan ambos hora UTC para poder unirlos.
-- **La inclinación:** la cámara va fija al dron, que se inclina al acelerar y frenar, y con él lo que ve. El CSV
-  aún no guarda cabeceo ni alabeo; harán falta para calcular posiciones.
+## Carpeta de una misión
+
+| Archivo | Contenido |
+|---|---|
+| `telemetry.csv` | El vuelo, 10 filas por segundo |
+| `detections.jsonl`, `frames/` | Lo que vio YOLO |
+| `metrics.json` | FPS y latencias |
+| `report.md`, `report.html` | El parte |
+
+`data/missions.db` está fuera porque reúne todas las misiones. La tabla `events` guarda, para cada uno: tipo, primera y última
+hora, avistamientos, imágenes, confianza máxima, posición e imagen.

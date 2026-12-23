@@ -8,7 +8,7 @@ Assert-Docker | Out-Null
 docker compose --profile tools build --quiet control
 Assert-LastExit 'no se pudo construir la imagen de control'
 # Contenedor suelto: los tests no necesitan simulador.
-docker run --rm -v "${PWD}/src:/app/src:ro" -v "${PWD}/tests:/app/tests:ro" -v "${PWD}/missions:/app/missions:ro" drone-lab-control:dev pytest -q -p no:cacheprovider tests
+docker run --rm -v "${PWD}/src:/app/src:ro" -v "${PWD}/tests:/app/tests:ro" -v "${PWD}/missions:/app/missions:ro" -v "${PWD}/simulation:/app/simulation:ro" drone-lab-control:dev pytest -q -p no:cacheprovider tests
 Assert-LastExit 'tests unitarios'
 
 Invoke-Scenarios $Only 'data/smoke-hito2'

@@ -1,6 +1,6 @@
 # 01 · Arquitectura
 
-Las líneas continuas existen hoy. Las discontinuas son hitos futuros.
+Todo lo que aparece aquí existe hoy.
 
 ```mermaid
 flowchart LR
@@ -18,7 +18,7 @@ flowchart LR
     CTL["control<br/>MAVSDK"]
     GUI["gui"]
     PER["perception<br/>YOLO en GPU"]
-    EVT["eventos<br/>hito 4"]
+    EVT["events<br/>posición, SQLite, parte"]
   end
   PS --> Docker
   GZ -->|sensores| PX4
@@ -28,8 +28,8 @@ flowchart LR
   GZ -->|gz-transport| GUI --> WIN
   CTL -->|CSV| DATA
   GZ -->|imágenes| PER -->|JSON, frames| DATA
-  PER -.->|detecciones| EVT
-  CTL -.->|posición| EVT -.-> DATA
+  DATA -->|telemetría + detecciones| EVT
+  EVT -->|missions.db, report.html| DATA
 ```
 
 ## Componentes
@@ -40,6 +40,7 @@ flowchart LR
 | PX4 | Pilota: estabiliza y ejecuta órdenes como "despega" | contenedor `sim` |
 | Control | Decide qué órdenes dar y registra telemetría | contenedor `control` |
 | Percepción | Mira por la cámara y detecta personas y vehículos | contenedor `perception` |
+| Eventos | Tras el vuelo, une vuelo y detecciones en eventos con posición y escribe el parte | contenedor `control` |
 | GUI | Dibuja el mundo. Es solo un espectador | contenedor `gui` |
 
 ## Dos niveles de decisión
@@ -72,6 +73,12 @@ stateDiagram-v2
 
 `perception` no manda nada al dron: solo mira. Si YOLO se cuelga, la patrulla sigue. Va en otra imagen
 porque pesa 11,5 GB y sus dependencias no tienen que ver con volar.
+
+## Eventos después del vuelo
+
+El parte se calcula al aterrizar, a partir de los archivos de la misión. Ventaja: se puede repetir sobre un vuelo
+grabado sin volver a volar, y un fallo aquí nunca afecta al dron. `EventTracker` ya funciona imagen a imagen, para
+cuando haya que reaccionar en vuelo.
 
 ## Por qué comparten red
 

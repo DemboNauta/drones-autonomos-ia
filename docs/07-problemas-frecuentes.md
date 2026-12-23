@@ -24,7 +24,11 @@
 | V | La cámara va lenta y el simulador ocupa cinco núcleos | Está dibujando en CPU | Resuelto en `docker-compose.yml` (`GALLIUM_DRIVER`, `/usr/lib/wsl`) |
 | V | `Couldn't open display` en el log del simulador | Prueba primero con pantalla y luego sin ella | Inofensivo |
 | V | YOLO ve una persona donde está la sombra del dron | Se parece lo bastante para un umbral bajo | Resuelto: umbral 0,7 ([D17](06-decisiones.md)) |
-| V | Un vehículo sale con dos recuadros | YOLO lo da como "car" y "truck" | Resuelto: se unen si se solapan |
+| V | Un vehículo sale dos veces | YOLO lo da como "car" y "truck", o entero y a medias | Resuelto: se unen ([D19](06-decisiones.md)) |
+| V | `Enlace perdido` en un vuelo de `smoke-hito2.ps1`, visto una vez | Desconocida. Esa máquina movía seis simuladores a la vez | Repite solo ese vuelo con `-Only`. Si persiste, mira su `.sim.log` |
+| V | Posición desviada 2-3 m | Rumbo aún sin corregir tras despegar | Resuelto ([D20](06-decisiones.md)) |
+| V | La imagen de percepción se reconstruye entera sin haberla tocado | Git cambió los finales de línea y Docker perdió la caché | Resuelto en `.gitattributes` |
+| P | `el dron no llegó a armar` al generar el parte | El vuelo falló antes de despegar | Mira los mensajes de `patrol.ps1` |
 | V | La primera construcción tarda unos 15 minutos | PyTorch con CUDA ocupa varios GB | Normal. Las siguientes usan la caché |
 | P | `no coincide con el SHA-256 esperado` | El archivo cambió en origen o llegó cortado | Repite. Si persiste, no lo uses y revisa el origen |
 | P | `No aparece ninguna cámara en Gazebo` | El simulador se arrancó con una versión anterior | `stop.ps1` y `start.ps1` |

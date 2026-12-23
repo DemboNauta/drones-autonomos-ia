@@ -65,6 +65,7 @@ services:
       - ./src:/app/src:ro
       - ./tests:/app/tests:ro
       - ./missions:/app/missions:ro
+      - ./simulation:/app/simulation:ro  # para juzgar eventos: posición real de cada objeto
       - ./data:/app/data
 
   # Cámara + YOLO. `docker stop` (o Ctrl+C) lo cierra guardando las métricas.

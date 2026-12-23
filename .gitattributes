@@ -2,3 +2,5 @@
 # Se ejecutan dentro de Linux: con CRLF fallarían con "bad interpreter".
 *.sh text eol=lf
 *.py text eol=lf
+# Un cambio de finales de linea invalida la cache de Docker y reinstala PyTorch (15 minutos).
+docker/* text eol=lf

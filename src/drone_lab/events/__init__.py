@@ -1,1 +1,1 @@
-"""Registro de eventos y parte de misión. Se implementa en el hito 4."""
+"""De detecciones sueltas a eventos, base de datos y parte de misión."""

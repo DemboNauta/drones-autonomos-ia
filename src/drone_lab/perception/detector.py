@@ -45,16 +45,20 @@ def confident(detections: list[Detection]) -> list[Detection]:
 
 
 def overlap(a: Detection, b: Detection) -> float:
-    """IoU: superficie común entre superficie total. 0 = separadas, 1 = idénticas."""
+    """Qué parte del recuadro más pequeño queda dentro del otro, de 0 a 1.
+
+    No se usa IoU (superficie común entre total) porque puntúa bajo cuando un recuadro abarca el
+    coche entero y otro solo medio: así se coló un vehículo duplicado.
+    """
     width = min(a.box[2], b.box[2]) - max(a.box[0], b.box[0])
     height = min(a.box[3], b.box[3]) - max(a.box[1], b.box[1])
     if width <= 0 or height <= 0:
         return 0.0
     area_a, area_b = ((d.box[2] - d.box[0]) * (d.box[3] - d.box[1]) for d in (a, b))
-    return width * height / (area_a + area_b - width * height)
+    return width * height / min(area_a, area_b)
 
 
-def merge_duplicates(detections: list[Detection], max_overlap: float = 0.7) -> list[Detection]:
+def merge_duplicates(detections: list[Detection], max_overlap: float = 0.8) -> list[Detection]:
     """YOLO puede dar el mismo vehículo como "car" y "truck" a la vez: queda la más segura."""
     kept: list[Detection] = []
     for d in sorted(detections, key=lambda d: d.confidence, reverse=True):

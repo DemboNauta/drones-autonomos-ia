@@ -57,9 +57,10 @@ def test_drone_shadow_is_not_a_person():
 def test_same_vehicle_as_car_and_truck_counts_once():
     truck = Detection("vehiculo", "truck", 0.43, (396, 354, 520, 483))
     car = Detection("vehiculo", "car", 0.42, (396, 353, 520, 482))
+    half = Detection("vehiculo", "car", 0.41, (430, 400, 520, 483))  # solo medio coche
     neighbour = Detection("vehiculo", "car", 0.9, (500, 354, 620, 483))
     driver = Detection("persona", "person", 0.5, (396, 354, 520, 483))  # otra etiqueta: se conserva
-    assert merge_duplicates([car, truck, neighbour, driver]) == [neighbour, driver, truck]
+    assert merge_duplicates([car, truck, half, neighbour, driver]) == [neighbour, driver, truck]
 
 
 class FakeCamera(GazeboCamera):

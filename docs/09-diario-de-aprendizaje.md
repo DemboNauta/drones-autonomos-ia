@@ -146,7 +146,7 @@ Las cifras cuentan frames, no objetos: el mismo coche sale en decenas.
 
 ### Pruébalo tú
 
-1. `.\scripts\patrol.ps1 -Vision` y abre `frames/` en la última carpeta `data/vision-*`.
+1. `.\scripts\patrol.ps1 -Vision` y abre `frames/` en la última carpeta `data/mission-*`.
 2. En `detector.py`, baja `persona` a 0,3 en `MIN_CONFIDENCE` y vuela en el mundo vacío. ¿Qué ve?
 3. Mueve un vehículo en `patrulla.sdf`, reinicia el simulador y comprueba que lo sigue detectando.
 4. Sube la cámara a 30 Hz en `model.sdf`. ¿Aguanta YOLO? Mira `processed_fps` y el p95.
@@ -169,4 +169,56 @@ mejor saltarse imágenes y mirar siempre la última.
 
 Porque un detector que dijera "persona" siempre acertaría en todas las imágenes con personas. Solo sin objetivos se
 ven los falsos positivos.
+</details>
+
+## Hito 4 · Eventos y parte (23-12-2026)
+
+### Resultado medido
+
+Última ejecución de `smoke-hito4.ps1`, comparando con la posición real de cada objeto:
+
+| Criterio | Con objetivos | Mundo vacío |
+|---|---|---|
+| Objetos encontrados | 7 de 7 | No hay |
+| Eventos de más o repetidos | 0 | 0 |
+| Error de posición | 0,36 m de media, 0,64 m el peor | No aplica |
+| Eventos con captura | 7 de 7 | No aplica |
+
+También probado: tres vueltas seguidas (siguen siendo 7 eventos, con hasta 5 avistamientos) y una misión cortada por batería,
+cuyo parte dice "Interrumpida en el punto 5 de 13".
+
+### Qué se aprende
+
+- **Un ángulo pequeño es un error grande.** El rumbo fallaba 6 o 7 grados al despegar y movía un coche 2,6 m.
+- **Lo que pasa una vez puede fallar a la siguiente.** El primer vuelo dio 7 eventos perfectos; el segundo, 8. Bastó una
+  imagen con un coche detectado dos veces. Los vuelos grabados permitieron arreglarlo y comprobarlo sin volver a volar.
+- **Agrupar en metros, no en píxeles.** El dron se mueve: en la imagen, un coche aparcado cruza la pantalla.
+- **Un detalle ajeno al código cuesta caro.** Git cambió finales de línea y Docker reinstaló PyTorch: 15 minutos.
+
+### Pruébalo tú
+
+1. `.\scripts\patrol.ps1 -Vision` y abre `report.html`. Compara el mapa con las posiciones de `patrulla.sdf`.
+2. Pasa el ratón por los puntos del mapa.
+3. En `tracker.py`, sube `SAME_OBJECT_M` a 10 y rehaz el parte ([cómo](03-instalacion-y-arranque.md#ver-los-resultados-de-una-misión)).
+   ¿Cuántas personas quedan y por qué?
+4. En `mission.py`, pon `HEADING_SETTLED_M = 0` y mira cuánto se mueve el coche del este.
+5. Vacía la batería en 100 s, patrulla con `-Laps 3 -Vision` y lee el resultado del parte.
+
+### Comprobación
+
+<details><summary>1. ¿Por qué hace falta el cabeceo si ya sabemos posición, altura y rumbo?</summary>
+
+Porque la cámara va fija al dron. Al acelerar, el morro baja y la cámara apunta más cerca, aunque el dron no haya
+cambiado de rumbo ni de altura.
+</details>
+
+<details><summary>2. ¿Por qué la posición final usa las observaciones más cercanas y no la media de todas?</summary>
+
+Porque el mismo error de ángulo desplaza más cuanto más lejos está el objeto. Las lejanas ensucian la media.
+</details>
+
+<details><summary>3. ¿Podría <code>check_events.py</code> juzgar un vuelo real?</summary>
+
+No tal cual: necesita la posición verdadera de cada objeto, que aquí da el simulador. En la realidad habría que medirla
+antes con un GPS preciso.
 </details>

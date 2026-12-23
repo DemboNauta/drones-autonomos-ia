@@ -61,12 +61,13 @@ Con Docker Desktop abierto, desde la raíz del repo:
 | `.\scripts\fly.ps1 -Altitude 15 -Hover 30` | Vuela a 15 m durante 30 s |
 | `.\scripts\patrol.ps1 -Laps 2` | Patrulla dos vueltas y vuelve a casa |
 | `.\scripts\patrol.ps1 -Route missions/otra.toml` | Patrulla con otra ruta |
-| `.\scripts\patrol.ps1 -Vision` | Patrulla detectando. Resultados en `data/vision-*` |
+| `.\scripts\patrol.ps1 -Vision` | Patrulla detectando y genera el parte en `data/mission-*` |
 | `.\scripts\stop.ps1` | Para todo. Conserva `data/` |
 | `.\scripts\smoke-hito1.ps1` | Reinicia el simulador, vuela y juzga el resultado |
 | `.\scripts\smoke-hito2.ps1` | Seis vuelos en paralelo, uno por escenario. No toca tu simulador |
 | `.\scripts\smoke-hito2.ps1 -Only fence` | Solo ese escenario |
 | `.\scripts\smoke-hito3.ps1` | Dos patrullas con cámara: con objetivos y en un mundo vacío |
+| `.\scripts\smoke-hito4.ps1` | Dos misiones completas con parte, comparadas con las posiciones reales |
 
 `Ctrl+C` hace **aterrizar** al dron en `fly.ps1` y **volver a casa** en `patrol.ps1`. Espera a que termine: un segundo `Ctrl+C` corta
 también el aterrizaje.
@@ -83,11 +84,31 @@ La batería simulada dura 15 minutos. Para vaciarla antes, por ejemplo en 100 s:
 $env:SIM_BAT_DRAIN = 100
 ```
 
-Después ejecuta `stop.ps1` y `start.ps1`. Para deshacerlo, borra la variable y reinicia igual:
+Después ejecuta `stop.ps1` y `start.ps1`, y patrulla **en la misma ventana**: en otra, sin la variable, Docker
+recrearía el simulador con la batería normal. Para deshacerlo, borra la variable y reinicia igual:
 
 ```powershell
 Remove-Item Env:SIM_BAT_DRAIN
 ```
+
+## Ver los resultados de una misión
+
+`patrol.ps1 -Vision` deja todo en `data/mission-<fecha>/`. Abre `report.html` con doble clic: es un solo archivo, con
+mapa e imágenes dentro.
+
+Para rehacer el parte de un vuelo grabado (si usaste otra ruta o varias vueltas, añade `--route` y `--laps`):
+
+```powershell
+docker compose --profile tools run --rm control drone_lab.events.report data/mission-FECHA
+```
+
+Para consultar todas las misiones:
+
+```powershell
+docker compose --profile tools run --rm control sqlite3 data/missions.db "SELECT mission, label, count(*) FROM events GROUP BY mission, label"
+```
+
+Ambas órdenes necesitan el simulador arrancado, porque comparten su red.
 
 ## Cambiar lo que hay en el mundo
 

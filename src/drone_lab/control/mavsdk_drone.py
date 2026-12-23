@@ -73,6 +73,7 @@ class MavsdkDrone:
             asyncio.create_task(stream())
             for stream in (
                 self._watch_position, self._watch_velocity, self._watch_heading,
+                self._watch_attitude,
                 self._watch_battery, self._watch_mode, self._watch_landed,
                 self._watch_armed, self._watch_health, self._watch_mission, self._watch_messages,
             )
@@ -265,6 +266,10 @@ class MavsdkDrone:
     async def _watch_heading(self) -> None:
         async for h in self._system.telemetry.heading():
             self.state.yaw_deg = h.heading_deg
+
+    async def _watch_attitude(self) -> None:
+        async for a in self._system.telemetry.attitude_euler():
+            self.state.pitch_deg, self.state.roll_deg = a.pitch_deg, a.roll_deg
 
     async def _watch_battery(self) -> None:
         async for b in self._system.telemetry.battery():

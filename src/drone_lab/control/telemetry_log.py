@@ -10,6 +10,7 @@ from pathlib import Path
 
 from .interface import DroneState
 
+POSE = ("latitude_deg", "longitude_deg", "relative_altitude_m", "yaw_deg", "pitch_deg", "roll_deg")
 COLUMNS = ["time_utc", "elapsed_s", "phase", *(f.name for f in fields(DroneState))]
 
 
@@ -59,6 +60,27 @@ class TelemetryTrack:
         with path.open(encoding="utf-8") as file:
             self.rows = [r for r in csv.DictReader(file) if r["relative_altitude_m"]]
         self._times = [datetime.fromisoformat(r["time_utc"]).timestamp() for r in self.rows]
+
+    def pose_at(self, time_utc: str) -> dict[str, float] | None:
+        """Posición y orientación en ese instante, interpolando entre las dos filas vecinas.
+
+        A 10 Hz, la fila más cercana puede diferir 50 ms: girando deprisa son varios grados.
+        """
+        wanted = datetime.fromisoformat(time_utc).timestamp()
+        i = bisect.bisect(self._times, wanted)
+        if not 0 < i < len(self.rows) or self._times[i] - self._times[i - 1] > 0.5:
+            return None
+        before, after = self.rows[i - 1], self.rows[i]
+        if not all(row[name] for row in (before, after) for name in POSE):
+            return None
+        ratio = (wanted - self._times[i - 1]) / (self._times[i] - self._times[i - 1])
+        pose = {}
+        for name in POSE:
+            start, change = float(before[name]), float(after[name]) - float(before[name])
+            if name == "yaw_deg":
+                change = (change + 180) % 360 - 180  # de 359 a 1 grados hay 2, no 358
+            pose[name] = start + ratio * change
+        return pose
 
     def at(self, time_utc: str, tolerance_s: float = 0.5) -> dict[str, str] | None:
         """Fila más cercana, o None si no hay ninguna suficientemente próxima."""
