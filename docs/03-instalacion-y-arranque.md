@@ -55,11 +55,33 @@ Con Docker Desktop abierto, desde la raíz del repo:
 | `.\scripts\start.ps1 -Gui` | Igual, con ventana 3D |
 | `.\scripts\check.ps1` | Comprueba que todo está vivo, sin mover el dron |
 | `.\scripts\fly.ps1 -Altitude 15 -Hover 30` | Vuela a 15 m durante 30 s |
+| `.\scripts\patrol.ps1 -Laps 2` | Patrulla dos vueltas y vuelve a casa |
+| `.\scripts\patrol.ps1 -Route missions/otra.toml` | Patrulla con otra ruta |
 | `.\scripts\stop.ps1` | Para todo. Conserva `data/` |
 | `.\scripts\smoke-hito1.ps1` | Reinicia el simulador, vuela y juzga el resultado |
+| `.\scripts\smoke-hito2.ps1` | Seis vuelos en paralelo, uno por escenario. No toca tu simulador |
+| `.\scripts\smoke-hito2.ps1 -Only fence` | Solo ese escenario |
 
-`Ctrl+C` durante un vuelo hace **aterrizar** al dron. Espera a que termine: un segundo `Ctrl+C` corta
+`Ctrl+C` hace **aterrizar** al dron en `fly.ps1` y **volver a casa** en `patrol.ps1`. Espera a que termine: un segundo `Ctrl+C` corta
 también el aterrizaje.
+
+## Crear tu propia ruta
+
+Copia [perimetro.toml](../missions/perimetro.toml) y edítala. Los puntos son metros `[norte, este]` desde el
+despegue. Antes de volar se comprueba que la ruta quepa en los límites con holgura: 5 m hasta la geovalla y
+3 m hasta el techo. Si no, el programa explica por qué y no arma.
+
+La batería simulada dura 15 minutos. Para vaciarla antes, por ejemplo en 100 s:
+
+```powershell
+$env:SIM_BAT_DRAIN = 100
+```
+
+Después ejecuta `stop.ps1` y `start.ps1`. Para deshacerlo, borra la variable y reinicia igual:
+
+```powershell
+Remove-Item Env:SIM_BAT_DRAIN
+```
 
 ## Cómo saber que está vivo
 

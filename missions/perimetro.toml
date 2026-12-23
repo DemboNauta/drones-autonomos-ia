@@ -1,0 +1,14 @@
+# Patrulla de ejemplo. Los puntos son metros [norte, este] desde el despegue.
+name = "perimetro-demo"
+altitude_m = 12
+speed_m_s = 5
+hold_s = 1          # pausa en cada punto
+waypoints = [[20, -20], [20, 20], [-20, 20], [-20, -20]]
+
+# Límites que hace cumplir PX4, aunque nuestro programa falle.
+[limits]
+fence = [[35, -35], [35, 35], [-35, 35], [-35, -35]]
+max_altitude_m = 20
+return_altitude_m = 12        # altura a la que vuelve a casa
+battery_return_percent = 25   # por debajo, vuelve a casa
+battery_land_percent = 10     # por debajo, aterriza donde esté

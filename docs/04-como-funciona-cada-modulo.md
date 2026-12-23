@@ -29,6 +29,45 @@ Ideas importantes:
 - **Proteger `mavsdk_server` de `Ctrl+C`.** La terminal envía esa señal a todos los procesos. En las pruebas
   moría el auxiliar y el dron se quedaba en el aire. Ahora nace con la señal bloqueada.
 
+### Límites y ruta
+
+- **`apply_limits`** escribe los límites en PX4 y **los relee**. Creer que hay geovalla y que no la haya es
+  peor que saber que no la hay.
+- **`upload_route`** se llama en tierra. Si PX4 rechaza la ruta, el dron ni se arma.
+- **`wait_route_end`** distingue "completada" de "PX4 la cortó".
+- **`return_home`** no manda nada si PX4 ya está bajando: con batería de emergencia, pedirle volver sería
+  peor.
+
+## `missions/*.toml` y `control/route.py`
+
+- **Entra:** un archivo con puntos, altura, velocidad y límites.
+- **Sale:** un `Route` validado, o la lista de motivos por los que no es seguro.
+- **Por qué revisa tramos y no solo puntos:** con una geovalla en forma de U, dos puntos pueden estar dentro
+  y la recta entre ellos fuera. También revisa el regreso directo a casa desde cada punto.
+
+## `control/geo.py`
+
+Convierte entre metros `[norte, este]` y latitud/longitud, y calcula si un punto está dentro de un polígono.
+Un grado de longitud mide menos cuanto más lejos del ecuador, de ahí el coseno.
+
+## `control/patrol.py`
+
+La misión del hito 2.
+
+- **Entra:** `--route`, `--laps`, `--csv`.
+- **Sale:** el vuelo, el CSV y un código: 0 completa, 1 fallo, 2 cortada por PX4, 130 cancelada. Un `--route`
+  inválido también da 2, sin llegar a volar.
+
+## `control/check_patrol.py` y `tests/breach.py`
+
+`breach.py` empuja al dron contra un límite sin parar. `check_patrol.py` juzga cada vuelo con su CSV. En las
+pruebas de límites exige que el límite **se haya rebasado**: si no, no demostrarían nada.
+
+## `simulation/watch_failsafe.sh`
+
+Observa a PX4 tras matar el programa de control. Lo hace desde dentro del simulador porque conectarse con
+MAVSDK restauraría el enlace y falsearía la prueba.
+
 ## `control/telemetry_log.py`
 
 - **Entra:** `DroneState` y la fase de la misión.

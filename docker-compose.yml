@@ -5,13 +5,19 @@ services:
   sim:
     # Tag para las personas, digest para garantizar que siempre es la misma imagen.
     image: &sim_image px4io/px4-sitl-gazebo:v1.18.0@sha256:3b8c020d54dc23f508e90ba39566611a2606138aface2a6404991648382e1a52
-    container_name: drone-lab-sim
+    # COMPOSE_PROJECT_NAME vale "drone-lab" salvo en las pruebas, que lanzan varios a la vez.
+    container_name: ${COMPOSE_PROJECT_NAME}-sim
     entrypoint: ["/bin/sh", "/lab/entrypoint.sh"]
     command: ["-d"]            # modo demonio: sin consola interactiva
     environment:
       HEADLESS: "1"            # la ventana 3D va aparte, en el servicio "gui"
       PX4_SIM_MODEL: gz_x500
       PX4_GZ_WORLD: default
+      # PX4_PARAM_X fija el parámetro X al arrancar. Batería simulada: segundos en vaciarse...
+      PX4_PARAM_SIM_BAT_DRAIN: ${SIM_BAT_DRAIN:-900}
+      # ...y mínimo al que llega. Por defecto es 50 %: el failsafe de batería nunca saltaría.
+      PX4_PARAM_SIM_BAT_MIN_PCT: "0"
+      QGC_LINK: ${QGC_LINK:-1}  # 0 = no enviar MAVLink a QGroundControl
       GZ_PARTITION: drone-lab  # solo se ven entre sí procesos con la misma partición
     volumes:
       - ./simulation:/lab:ro
@@ -38,13 +44,14 @@ services:
     volumes:
       - ./src:/app/src:ro
       - ./tests:/app/tests:ro
+      - ./missions:/app/missions:ro
       - ./data:/app/data
 
   # Ventana 3D de Gazebo en el escritorio de Windows (vía WSLg), renderizada en la GPU.
   gui:
     profiles: [gui]
     image: *sim_image
-    container_name: drone-lab-gui
+    container_name: ${COMPOSE_PROJECT_NAME}-gui
     network_mode: "service:sim"
     depends_on:
       sim:

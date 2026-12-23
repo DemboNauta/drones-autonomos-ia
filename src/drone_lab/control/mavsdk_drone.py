@@ -9,13 +9,25 @@ from contextlib import contextmanager
 
 from mavsdk_grpc import System
 from mavsdk_grpc.action import ActionError
+from mavsdk_grpc.geofence import FenceType, GeofenceData, GeofenceError, Polygon
+from mavsdk_grpc.geofence import Point as FencePoint
+from mavsdk_grpc.mission import MissionError, MissionItem, MissionPlan
+from mavsdk_grpc.param import ParamError
 
+from .geo import Point, to_latlon
 from .interface import DroneError, DroneState
+from .route import Limits
 
 log = logging.getLogger(__name__)
 
 # Sin posición nueva durante este tiempo damos el enlace por perdido.
 LINK_TIMEOUT_S = 3.0
+
+# PX4 relee sus parámetros como mucho una vez por segundo. Si se despega antes, usa los viejos.
+PARAMS_SETTLE_S = 1.5
+
+# Modos en los que PX4 ya está llevando el dron al suelo.
+GOING_DOWN = ("RETURN_TO_LAUNCH", "LAND")
 
 
 @contextmanager
@@ -41,6 +53,9 @@ class MavsdkDrone:
         self._system = System()
         self._tasks: list[asyncio.Task] = []
         self._last_position_at: float | None = None
+        self._home: Point | None = None  # latitud, longitud
+        self._route_size = 0
+        self._route_active = False
         self.state = DroneState()
 
     async def connect(self, timeout_s: float = 30) -> None:
@@ -59,7 +74,7 @@ class MavsdkDrone:
             for stream in (
                 self._watch_position, self._watch_velocity, self._watch_heading,
                 self._watch_battery, self._watch_mode, self._watch_landed,
-                self._watch_armed, self._watch_health,
+                self._watch_armed, self._watch_health, self._watch_mission, self._watch_messages,
             )
         ]
         log.info("Conectado a PX4")
@@ -72,11 +87,49 @@ class MavsdkDrone:
         )
         if self.state.armed:
             raise DroneError("El dron ya está armado: otro programa lo controla o quedó en el aire")
+        self._home = (self.state.latitude_deg, self.state.longitude_deg)
         log.info("Sensores y posición listos")
+
+    async def apply_limits(self, limits: Limits) -> None:
+        """Entrega los límites a PX4, que los hace cumplir aunque este programa muera."""
+        integers = {
+            "GF_ACTION": 3,        # al salir de la geovalla: volver a casa (por defecto solo se detiene)
+            "COM_LOW_BAT_ACT": 3,  # batería crítica: volver; emergencia: aterrizar
+            "NAV_DLL_ACT": 2,      # sin enlace: volver
+        }
+        floats = {
+            "GF_MAX_VER_DIST": limits.max_altitude_m,
+            "RTL_RETURN_ALT": limits.return_altitude_m,
+            "BAT_LOW_THR": (limits.battery_return_percent + 10) / 100,  # solo avisa
+            "BAT_CRIT_THR": limits.battery_return_percent / 100,
+            "BAT_EMERGEN_THR": limits.battery_land_percent / 100,
+        }
+        fence = Polygon([FencePoint(*to_latlon(self._home, p)) for p in limits.fence], FenceType.INCLUSION)
+        try:
+            for name, value in integers.items():
+                await self._system.param.set_param_int(name, value)
+            for name, value in floats.items():
+                await self._system.param.set_param_float(name, value)
+            # Releer: un límite que creemos puesto y no lo está es peor que no tenerlo.
+            for name, value in integers.items():
+                self._check_param(name, value, await self._system.param.get_param_int(name))
+            for name, value in floats.items():
+                self._check_param(name, value, await self._system.param.get_param_float(name))
+            await self._system.geofence.upload_geofence(GeofenceData([fence], []))
+        except (ParamError, GeofenceError) as error:
+            raise DroneError(f"PX4 no aceptó los límites: {error}") from error
+        log.info("Límites activos: geovalla de %d lados, techo %.0f m, volver con %.0f %% de batería",
+                 len(limits.fence), limits.max_altitude_m, limits.battery_return_percent)
+
+    @staticmethod
+    def _check_param(name: str, wanted: float, actual: float) -> None:
+        if abs(wanted - actual) > 1e-3:
+            raise DroneError(f"{name} vale {actual}, se pidió {wanted}")
 
     async def takeoff(self, altitude_m: float, timeout_s: float = 45) -> None:
         try:
             await self._system.action.set_takeoff_altitude(altitude_m)
+            await asyncio.sleep(PARAMS_SETTLE_S)
             await self._system.action.arm()
             log.info("Motores armados; despegando a %.1f m", altitude_m)
             await self._system.action.takeoff()
@@ -90,12 +143,71 @@ class MavsdkDrone:
         )
         log.info("Altura alcanzada: %.1f m", self.state.relative_altitude_m)
 
+    async def upload_route(
+        self, points: list[Point], altitude_m: float, speed_m_s: float, hold_s: float
+    ) -> None:
+        """Sube la ruta en tierra: PX4 la valida mientras despega, y si es mala no se arma."""
+        nan = float("nan")  # "sin preferencia" en MAVSDK
+        items = [
+            MissionItem(
+                *to_latlon(self._home, point), altitude_m, speed_m_s,
+                False,  # se detiene en cada punto en vez de recortar la esquina
+                nan, nan, MissionItem.CameraAction.NONE, hold_s, nan,
+                1.0,    # radio en metros para dar el punto por alcanzado
+                nan, nan, MissionItem.VehicleAction.NONE,
+            )
+            for point in points
+        ]
+        self._route_size = len(items)
+        try:
+            await self._system.mission.set_return_to_launch_after_mission(True)
+            await self._system.mission.upload_mission(MissionPlan(items))
+        except MissionError as error:
+            raise DroneError(f"PX4 rechazó la ruta: {error}") from error
+
+    async def start_route(self) -> None:
+        """Inicia la ruta subida. A partir de aquí la vuela PX4, no este programa."""
+        try:
+            self.state.waypoint = 0
+            self._route_active = True
+            await self._system.mission.start_mission()
+        except MissionError as error:
+            raise DroneError(f"PX4 no inició la ruta: {error}") from error
+
+    async def wait_route_end(self, timeout_s: float) -> bool:
+        """True si recorrió todos los puntos; False si PX4 la cortó por seguridad."""
+        await self._wait_for(
+            lambda s: s.waypoint >= self._route_size or s.flight_mode in GOING_DOWN or s.armed is False,
+            timeout_s, "fin de la ruta",
+        )
+        completed = self.state.waypoint >= self._route_size
+        self._route_active = False
+        if not completed:
+            log.warning("PX4 cortó la ruta en el punto %d de %d (modo %s, batería %.0f %%)",
+                        self.state.waypoint, self._route_size, self.state.flight_mode,
+                        self.state.battery_percent)
+        return completed
+
+    async def return_home(self, timeout_s: float = 120) -> None:
+        self._route_active = False
+        # Si PX4 ya baja por su cuenta, no se le discute: podría ser batería de emergencia.
+        if self.state.flight_mode not in GOING_DOWN:
+            try:
+                await self._system.action.return_to_launch()
+            except ActionError as error:
+                raise DroneError(f"PX4 rechazó volver a casa: {error}") from error
+        log.info("Volviendo a casa")
+        await self._wait_landed(timeout_s)
+
     async def land(self, timeout_s: float = 60) -> None:
         try:
             await self._system.action.land()
         except ActionError as error:
             raise DroneError(f"PX4 rechazó el aterrizaje: {error}") from error
         log.info("Aterrizando")
+        await self._wait_landed(timeout_s)
+
+    async def _wait_landed(self, timeout_s: float) -> None:
         # PX4 desarma solo cuando detecta el suelo: es la prueba de que terminó.
         await self._wait_for(
             lambda s: s.landed_state == "ON_GROUND" and s.armed is False,
@@ -169,6 +281,18 @@ class MavsdkDrone:
     async def _watch_armed(self) -> None:
         async for armed in self._system.telemetry.armed():
             self.state.armed = armed
+
+    async def _watch_mission(self) -> None:
+        async for progress in self._system.mission.mission_progress():
+            # Solo cuenta durante la ruta. Tras un aterrizaje de emergencia PX4 la da por
+            # terminada, y MAVSDK pasaría a decir que se alcanzaron todos los puntos.
+            if self._route_active:
+                self.state.waypoint = progress.current
+
+    async def _watch_messages(self) -> None:
+        # Los avisos de PX4 explican por qué actúa: "geofence violation", "battery critical"...
+        async for message in self._system.telemetry.status_text():
+            log.info("PX4 dice [%s]: %s", message.type.name, message.text.strip())
 
     async def _watch_health(self) -> None:
         async for h in self._system.telemetry.health():

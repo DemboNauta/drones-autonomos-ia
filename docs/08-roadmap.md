@@ -2,20 +2,23 @@
 
 ## Hecho
 
-- **Hito 1: vuelo por código.** Resultado en [el diario](09-diario-de-aprendizaje.md).
+- **Hito 1: vuelo por código.**
+- **Hito 2: patrulla con límites de seguridad.**
 
-## Siguiente: hito 2, patrulla
+Resultados en [el diario](09-diario-de-aprendizaje.md).
 
-- Ruta de 4 o más waypoints formando un perímetro, definida en un archivo.
-- Vuelta a casa al terminar.
-- Geovalla y altura máxima.
-- Vuelta a casa con batería baja.
-- Fijar y probar de forma automática el failsafe por pérdida de enlace. Hoy funciona con el valor por defecto.
+## Siguiente: hito 3, percepción
+
+- Cámara del simulador conectada a OpenCV.
+- Personas y vehículos en el mundo simulado.
+- YOLO en la GPU, con frames anotados.
+- FPS y latencia medidos, por separado para la cámara y para YOLO.
+
+Riesgo principal: la ventana 3D usa la GPU, pero el sensor de cámara sin pantalla va por otra vía (EGL) y
+puede acabar en la CPU.
 
 ## Resto del MVP
 
-- **Hito 3: percepción.** Cámara, YOLO, frames anotados, FPS y latencia. Riesgo principal: la ventana 3D usa
-  la GPU, pero el sensor de cámara sin pantalla va por otra vía (EGL) y puede acabar en la CPU.
 - **Hito 4: eventos.** SQLite y parte de misión con tiempos, posiciones y capturas.
 
 ## Después del MVP
@@ -25,3 +28,8 @@
 3. Navegación sin GPS.
 4. Agente con MCP para dar órdenes en lenguaje natural.
 5. Hardware real, tras estudiar normativa y seguridad.
+
+## Pendiente de probar en la patrulla
+
+- Viento. Los resultados son con aire en calma.
+- Pérdida de GPS y fallo de motor.

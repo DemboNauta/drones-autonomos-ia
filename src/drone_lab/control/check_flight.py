@@ -8,11 +8,12 @@ import math
 import sys
 from pathlib import Path
 
-METERS_PER_DEGREE = 111_320  # un grado de latitud; el de longitud se encoge con el coseno
+from .geo import to_offset
+
+Results = list[tuple[str, bool, str]]  # (criterio, superado, medida)
 
 
-def check(rows: list[dict[str, str]], altitude_m: float, hover_s: float) -> list[tuple[str, bool, str]]:
-    """Devuelve una lista de (criterio, superado, medida)."""
+def check(rows: list[dict[str, str]], altitude_m: float, hover_s: float) -> Results:
     hover = [r for r in rows if r["phase"] == "hover"]
     if not hover:
         return [("hay fase de vuelo estacionario", False, "ninguna fila 'hover'")]
@@ -21,14 +22,8 @@ def check(rows: list[dict[str, str]], altitude_m: float, hover_s: float) -> list
     worst = max(abs(a - altitude_m) for a in altitudes)
     duration = float(hover[-1]["elapsed_s"]) - float(hover[0]["elapsed_s"])
 
-    lat0, lon0 = float(hover[0]["latitude_deg"]), float(hover[0]["longitude_deg"])
-    drift = max(
-        math.hypot(
-            (float(r["latitude_deg"]) - lat0) * METERS_PER_DEGREE,
-            (float(r["longitude_deg"]) - lon0) * METERS_PER_DEGREE * math.cos(math.radians(lat0)),
-        )
-        for r in hover
-    )
+    points = [(float(r["latitude_deg"]), float(r["longitude_deg"])) for r in hover]
+    drift = max(math.hypot(*to_offset(points[0], p)) for p in points)
     gaps = [float(b["elapsed_s"]) - float(a["elapsed_s"]) for a, b in zip(rows, rows[1:])]
     last = rows[-1]
 
@@ -45,13 +40,16 @@ def check(rows: list[dict[str, str]], altitude_m: float, hover_s: float) -> list
     ]
 
 
-def main() -> int:
-    path, altitude_m, hover_s = Path(sys.argv[1]), float(sys.argv[2]), float(sys.argv[3])
-    with path.open(encoding="utf-8") as file:
-        results = check(list(csv.DictReader(file)), altitude_m, hover_s)
+def report(results: Results) -> int:
     for name, passed, measured in results:
         print(f"[{'OK' if passed else 'FALLO'}] {name}: {measured}")
     return 0 if all(passed for _, passed, _ in results) else 1
+
+
+def main() -> int:
+    path, altitude_m, hover_s = Path(sys.argv[1]), float(sys.argv[2]), float(sys.argv[3])
+    with path.open(encoding="utf-8") as file:
+        return report(check(list(csv.DictReader(file)), altitude_m, hover_s))
 
 
 if __name__ == "__main__":

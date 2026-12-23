@@ -3,8 +3,8 @@
 Laboratorio de autonomía para drones en simulación: un dron que patrulla un perímetro, detecta
 personas y vehículos y genera un parte de misión. Proyecto civil y educativo, sin hardware real.
 
-**Estado:** hito 1 de 4 completado. El dron despega, se mantiene en el aire y aterriza por código,
-registrando telemetría. Ver el [roadmap](docs/08-roadmap.md).
+**Estado:** hitos 1 y 2 de 4 completados. El dron patrulla un perímetro por código, vuelve a casa y
+respeta geovalla, techo y batería mínima. Ver el [roadmap](docs/08-roadmap.md).
 
 ## Arranque rápido
 
@@ -14,8 +14,10 @@ Requisitos: Windows 11, WSL2 y Docker Desktop ([instalación paso a paso](docs/0
 .\scripts\start.ps1 -Gui     # simulador + ventana 3D
 .\scripts\check.ps1          # ¿está todo vivo?
 .\scripts\fly.ps1            # despega a 10 m, espera 20 s y aterriza
+.\scripts\patrol.ps1         # patrulla el perímetro y vuelve a casa
 .\scripts\stop.ps1           # parar todo
 .\scripts\smoke-hito1.ps1    # prueba completa del hito 1
+.\scripts\smoke-hito2.ps1    # prueba del hito 2: seis vuelos en paralelo
 ```
 
 ## Documentación
@@ -36,6 +38,7 @@ Requisitos: Windows 11, WSL2 y Docker Desktop ([instalación paso a paso](docs/0
 ## Estructura
 
 ```
+missions/     rutas y límites de cada patrulla (TOML)
 simulation/   configuración del simulador PX4 + Gazebo
 src/drone_lab/
   control/    vuelo y telemetría
@@ -43,7 +46,7 @@ src/drone_lab/
   events/     eventos e informes (hito 4)
 scripts/      arranque, parada y comprobación
 docker/       imagen del código de control
-tests/        tests unitarios
+tests/        tests unitarios y vuelos que fuerzan los límites
 data/         telemetría generada (fuera de git)
 ```
 

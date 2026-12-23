@@ -11,7 +11,7 @@ RC=/opt/px4-gazebo/etc/init.d-posix/px4-rc.mavlink
 HOST_IP=$(getent ahostsv4 host.docker.internal 2>/dev/null | awk '/STREAM/ {print $1; exit}')
 
 # "-t" ausente = aún sin parchear (el contenedor puede reiniciarse).
-if [ -n "$HOST_IP" ] && ! grep -q 'mavlink start -x -t' "$RC"; then
+if [ "$QGC_LINK" != 0 ] && [ -n "$HOST_IP" ] && ! grep -q 'mavlink start -x -t' "$RC"; then
     sed -i "s/mavlink start -x -u \$udp_gcs_port_local/mavlink start -x -t $HOST_IP -u \$udp_gcs_port_local/" "$RC"
 fi
 

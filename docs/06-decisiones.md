@@ -47,9 +47,36 @@ Dos programas escuchando en UDP 14540 se reparten los mensajes y ambos creen hab
 Es la de Ultralytics YOLO, prevista para el hito 3. Usar la misma en un repo público evita conflictos.
 **Alternativa:** un detector con licencia permisiva, si algún día se quiere cerrar el código.
 
+## D10. La ruta la vuela PX4 (modo misión), no nuestro programa
+
+**Alternativa:** ir mandando cada punto desde Python. Descartada porque un cuelgue detendría la patrulla a
+medias. **Coste:** cambiar la ruta en pleno vuelo es menos directo; se verá al seguir objetivos.
+
+## D11. Los límites se configuran, no se heredan
+
+Los valores por defecto de PX4 1.18 en este simulador no servían:
+
+| Ajuste | Por defecto | Problema |
+|---|---|---|
+| `GF_ACTION` | 2 (detenerse) | Se quedaría parado fuera hasta agotar la batería |
+| `RTL_RETURN_ALT` | 30 m | Volver a casa rompería nuestro techo de 20 m |
+| `BAT_CRIT_THR` | 7 % | Muy justo para regresar |
+| `SIM_BAT_MIN_PCT` | 50 % | La batería simulada nunca baja más: el failsafe jamás saltaría |
+
+## D12. La geovalla se dibuja hacia dentro
+
+El dron no se para en seco. Empujado a 5 m/s rebasó la geovalla **entre 8 y 9 m**, y el techo hasta 2 m
+subiendo a 2 m/s. Si hay un límite real que no se puede cruzar, la geovalla debe ir al menos 10 m antes, y
+más si se vuela más rápido o con viento (no probado).
+
+## D13. Pruebas en paralelo
+
+Cada escenario del hito 2 tiene su simulador, con otro nombre de proyecto de Compose. Los seis tardan unos dos
+minutos y mantienen el tiempo real en este equipo (6 núcleos).
+
 ## Dos capas de seguridad
 
-1. **Nuestro código** aterriza ante un error o `Ctrl+C`.
+1. **Nuestro código** aterriza (`fly.ps1`) o vuelve a casa (`patrol.ps1`) ante un error o `Ctrl+C`.
 2. **PX4**, si el programa muere de golpe. Comprobado con `docker kill` en vuelo: PX4 pierde el enlace, entra en
    failsafe, vuelve a casa, aterriza y desarma. Lo decide su parámetro `NAV_DLL_ACT`, que vale 2 (volver).
 

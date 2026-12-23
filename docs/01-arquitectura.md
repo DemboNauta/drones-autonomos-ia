@@ -47,6 +47,25 @@ altura subir, cuándo aterrizar. Si nuestro código va lento, el dron **no se ca
 esperando órdenes. En un dron real ocurre lo mismo: PX4 iría en la controladora de vuelo y nuestro
 código en un ordenador a bordo.
 
+## Quién vuela la patrulla
+
+La ruta se **sube a PX4**, y PX4 la recorre. Nuestro programa solo la inicia y observa. Lo mismo con la
+seguridad: geovalla, techo y batería viven en PX4.
+
+```mermaid
+stateDiagram-v2
+  [*] --> Preparación
+  Preparación --> Despegue: límites y ruta aceptados
+  Preparación --> [*]: rechazados, no se arma
+  Despegue --> Patrulla
+  Patrulla --> Vuelta: ruta completa
+  Patrulla --> Vuelta: Ctrl+C
+  Patrulla --> Vuelta: PX4 detecta un límite
+  Vuelta --> [*]: en tierra y desarmado
+  Vuelta --> Aterrizaje: batería de emergencia
+  Aterrizaje --> [*]
+```
+
 ## Por qué comparten red
 
 `control` y `gui` usan `network_mode: "service:sim"`, así que para los tres `localhost` es el mismo.

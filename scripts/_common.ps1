@@ -1,5 +1,6 @@
 # Funciones compartidas. Los demás scripts la cargan con ". _common.ps1".
 $ErrorActionPreference = 'Stop'
+[Console]::OutputEncoding = [Text.Encoding]::UTF8   # tildes de los programas en Python
 Set-Location (Split-Path $PSScriptRoot -Parent)
 
 # Una terminal abierta antes de instalar Docker aún no lo tiene en el PATH.

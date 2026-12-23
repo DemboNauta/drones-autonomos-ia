@@ -48,6 +48,24 @@ habla MAVLink. Se comunican por gRPC.
 **Aceptar no es completar.** `takeoff()` vuelve cuando PX4 acepta la orden, con el dron aún en el suelo.
 Hay que mirar la telemetría para saber si llegó arriba.
 
+## Misión, failsafe y parámetros
+
+- **Misión:** lista de waypoints guardada en PX4. La recorre solo, sin pedir permiso en cada punto.
+- **Offboard:** lo contrario. Un programa manda consignas sin parar, por ejemplo una velocidad. Da más
+  control, pero si el programa calla, PX4 activa un failsafe. Lo usamos para intentar romper los límites.
+- **Parámetros:** ajustes de PX4 con nombre, como `GF_ACTION`. Hay más de mil.
+- **Failsafe:** PX4 deja de obedecer y hace lo seguro. Con los ajustes de aquí espera antes unos 5 s
+  quieto (`COM_FAIL_ACT_T`), para dar tiempo a una persona a intervenir.
+
+| Parámetro | Valor | Efecto |
+|---|---|---|
+| `GF_ACTION` | 3 | Fuera de la geovalla o del techo: volver |
+| `GF_MAX_VER_DIST` | de la ruta | Techo en metros |
+| `RTL_RETURN_ALT` | de la ruta | Altura de la vuelta a casa |
+| `COM_LOW_BAT_ACT` | 3 | Batería crítica: volver. De emergencia: aterrizar |
+| `BAT_CRIT_THR`, `BAT_EMERGEN_THR` | de la ruta | Esos dos umbrales |
+| `NAV_DLL_ACT` | 2 | Sin enlace: volver |
+
 ## ROS 2: el sistema nervioso (futuro)
 
 No es un sistema operativo, sino una forma de dividir un robot en programas (**nodos**) que se comunican

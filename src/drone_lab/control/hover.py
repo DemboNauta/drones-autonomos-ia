@@ -1,20 +1,17 @@
 """Hito 1: despegar, mantenerse en el aire y aterrizar, registrando telemetría."""
 
 import argparse
-import asyncio
-import logging
 import sys
 from datetime import datetime
 from pathlib import Path
 
+from .cli import log, run_flight
 from .interface import DroneError
 from .mavsdk_drone import MavsdkDrone
 from .telemetry_log import TelemetryLog
 
-log = logging.getLogger("hover")
 
-
-async def fly(altitude_m: float, hover_s: float, csv_path: Path) -> None:
+async def fly(altitude_m: float, hover_s: float, csv_path: Path) -> bool:
     drone = MavsdkDrone()
     try:
         await drone.connect()
@@ -37,6 +34,7 @@ async def fly(altitude_m: float, hover_s: float, csv_path: Path) -> None:
                     telemetry.phase = "land"
                     await drone.land()
             telemetry.phase = "done"
+            return True
     finally:
         await drone.close()
 
@@ -53,18 +51,7 @@ def main() -> int:
         parser.error("--hover debe estar entre 0 y 600 s")
     csv_path = args.csv or Path("data") / f"hover-{datetime.now():%Y%m%d-%H%M%S}.csv"
 
-    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s",
-                        datefmt="%H:%M:%S")
-    try:
-        asyncio.run(fly(args.altitude, args.hover, csv_path))
-    except DroneError as error:
-        log.error("Misión fallida: %s", error)
-        return 1
-    except KeyboardInterrupt:
-        log.warning("Cancelado por el usuario. Telemetría: %s", csv_path)
-        return 130
-    log.info("Vuelo completado. Telemetría: %s", csv_path)
-    return 0
+    return run_flight(fly(args.altitude, args.hover, csv_path), csv_path)
 
 
 if __name__ == "__main__":

@@ -36,12 +36,34 @@ sequenceDiagram
   D-->>H: altura alcanzada
 ```
 
+## Patrulla y límites (funciona)
+
+```mermaid
+sequenceDiagram
+  participant T as perimetro.toml
+  participant N as patrol.py
+  participant P as PX4
+  T->>N: ruta y límites
+  N->>N: valida
+  N->>P: límites, y los relee
+  N->>P: ruta
+  N->>P: despegar, iniciar ruta
+  P-->>N: punto 1, 2, 3...
+  alt ruta completa
+    N->>P: volver a casa
+  else límite alcanzado
+    P->>P: failsafe: vuelve sin preguntar
+    P-->>N: modo RETURN_TO_LAUNCH
+  end
+  P-->>N: en tierra y desarmado
+```
+
 ## Columnas del CSV
 
 | Columna | Significado |
 |---|---|
 | `time_utc`, `elapsed_s` | Hora UTC y segundos desde el inicio del registro |
-| `phase` | `preflight`, `takeoff`, `hover`, `land` o `done` |
+| `phase` | `preflight`, `takeoff`, `hover`, `land`, `patrol`, `return` o `done` |
 | `latitude_deg`, `longitude_deg` | Posición global |
 | `relative_altitude_m` | Altura sobre el punto de despegue |
 | `north_m_s`, `east_m_s`, `down_m_s` | Velocidad. `down` negativo = subiendo |
@@ -49,6 +71,7 @@ sequenceDiagram
 | `battery_percent` | Batería, de 0 a 100 |
 | `flight_mode` | Modo de PX4 |
 | `landed_state` | `ON_GROUND`, `TAKING_OFF`, `IN_AIR`, `LANDING` |
+| `waypoint` | Puntos de la ruta alcanzados. Vacío si no hay ruta |
 | `armed`, `ready_to_fly` | Motores habilitados; PX4 permite volar |
 
 ## Vídeo, detecciones y eventos (previsto)
