@@ -1,0 +1,4 @@
+* text=auto
+# Se ejecutan dentro de Linux: con CRLF fallarían con "bad interpreter".
+*.sh text eol=lf
+*.py text eol=lf

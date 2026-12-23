@@ -1,0 +1,83 @@
+# 02 · Conceptos clave
+
+Para alguien que viene de la IA y empieza en robótica.
+
+## PX4: el piloto
+
+Programa de código abierto que mantiene el dron estable. Lee sensores, estima dónde está y mueve
+los motores. Le dices "sube a 10 m" y él calcula la potencia de cada hélice.
+
+Su pieza central es el **estimador (EKF2)**: combina GPS, acelerómetro, giróscopo, brújula y barómetro,
+todos ruidosos, en una sola estimación de posición. Tarda unos segundos en converger tras arrancar; por
+eso hay que esperar antes de despegar.
+
+**SITL** (*software in the loop*) significa ejecutar PX4 en el PC en vez de en su placa. El código de
+vuelo es el mismo; cambian los sensores y motores, que son simulados.
+
+## Gazebo: el mundo
+
+Simulador de física. Recibe la velocidad de los motores, calcula cómo se mueve el dron y devuelve lo que
+medirían sus sensores. Forman un bucle cerrado:
+
+```mermaid
+flowchart LR
+  A["Gazebo: física"] -->|sensores simulados| B["PX4: estima y controla"]
+  B -->|velocidad de motores| A
+```
+
+El **factor de tiempo real (RTF)** indica si la simulación va al día: 1 = un segundo simulado por segundo
+real; 0,5 = a cámara lenta. En este equipo se midió 1,00.
+
+## MAVLink: el idioma
+
+Protocolo de mensajes pequeños para drones. Cada mensaje tiene un número y campos fijos. Los más
+importantes:
+
+- `HEARTBEAT`: "sigo aquí", cerca de una vez por segundo. Si deja de llegar, el enlace se da por perdido.
+- `GLOBAL_POSITION_INT`: posición y altura.
+- `COMMAND_LONG`: una orden, como armar o aterrizar.
+
+Aquí viaja por **UDP**, que no garantiza la entrega. Por eso las órdenes llevan confirmación (`ACK`).
+
+## MAVSDK: la librería
+
+Evita manejar mensajes MAVLink a mano. En Python usas `await drone.action.takeoff()`.
+El paquete `mavsdk-grpc` tiene dos partes: tu código Python y `mavsdk_server`, un proceso auxiliar que
+habla MAVLink. Se comunican por gRPC.
+
+**Aceptar no es completar.** `takeoff()` vuelve cuando PX4 acepta la orden, con el dron aún en el suelo.
+Hay que mirar la telemetría para saber si llegó arriba.
+
+## ROS 2: el sistema nervioso (futuro)
+
+No es un sistema operativo, sino una forma de dividir un robot en programas (**nodos**) que se comunican
+publicando y leyendo **topics**, como `/camera/image`. Aporta librerías de navegación, mapas y
+visualización. PX4 se conecta a él mediante **uXRCE-DDS**. No hace falta para el MVP: ver
+[decisiones](06-decisiones.md).
+
+## asyncio en este proyecto
+
+Hay que hacer varias cosas a la vez: escuchar telemetría, guardarla y dar órdenes. Con `asyncio`, un
+único hilo alterna entre tareas en cada `await`. Consecuencia práctica: **nunca usar `time.sleep()`**,
+porque congela también la telemetría; se usa `await asyncio.sleep()`.
+
+## Glosario
+
+| Término | Significado |
+|---|---|
+| Armar / desarmar | Habilitar / bloquear los motores |
+| Preflight | Comprobaciones que PX4 exige antes de dejar armar |
+| Hold | Modo en que mantiene posición y altura |
+| Offboard | Modo en que un programa externo envía consignas continuas |
+| RTL | *Return to launch*, volver a casa |
+| Home | Punto de despegue, referencia de la altura relativa |
+| Waypoint | Punto de una ruta |
+| Geofence / geovalla | Zona de la que el dron no debe salir |
+| Failsafe | Reacción automática ante un fallo |
+| NED | Ejes norte-este-**abajo**. Subir es velocidad *negativa* en el eje D |
+| Yaw | Hacia dónde apunta el morro, en grados |
+| GCS | Estación de tierra, como QGroundControl |
+| gz-transport | Mensajería interna de Gazebo |
+| x500 | Modelo de cuadricóptero que simulamos |
+| WSL2 | Linux dentro de Windows; Docker Desktop se apoya en él |
+| WSLg | Parte de WSL que muestra ventanas de Linux en Windows |

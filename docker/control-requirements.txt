@@ -1,0 +1,6 @@
+# "mavsdk" (sin -grpc) es OTRA API desde la v4. Ver docs/06-decisiones.md
+mavsdk-grpc==4.6.0
+grpcio==1.86.1
+protobuf==7.37.1
+typing_extensions==4.16.0
+pytest==8.4.2

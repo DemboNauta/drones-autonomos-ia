@@ -1,0 +1,61 @@
+# 01 · Arquitectura
+
+Las líneas continuas existen hoy. Las discontinuas son hitos futuros.
+
+```mermaid
+flowchart LR
+  subgraph Windows
+    PS["scripts/*.ps1"]
+    WIN["Ventana 3D"]
+    QGC["QGroundControl (opcional)"]
+    DATA[("data/")]
+  end
+  subgraph Docker["Docker Compose: red compartida"]
+    subgraph sim
+      GZ["Gazebo<br/>mundo y física"]
+      PX4["PX4<br/>autopiloto"]
+    end
+    CTL["control<br/>MAVSDK"]
+    GUI["gui"]
+    PER["percepción<br/>hito 3"]
+    EVT["eventos<br/>hito 4"]
+  end
+  PS --> Docker
+  GZ -->|sensores| PX4
+  PX4 -->|motores| GZ
+  PX4 <-->|MAVLink UDP 14540| CTL
+  PX4 -->|MAVLink UDP 14550| QGC
+  GZ -->|gz-transport| GUI --> WIN
+  CTL -->|CSV| DATA
+  GZ -.->|imágenes| PER -.->|detecciones| EVT
+  CTL -.->|posición| EVT -.-> DATA
+```
+
+## Componentes
+
+| Componente | Responsabilidad | Dónde |
+|---|---|---|
+| Gazebo | Simula el mundo: gravedad, motores, sensores | contenedor `sim` |
+| PX4 | Pilota: estabiliza y ejecuta órdenes como "despega" | contenedor `sim` |
+| Control | Decide qué órdenes dar y registra telemetría | contenedor `control` |
+| GUI | Dibuja el mundo. Es solo un espectador | contenedor `gui` |
+
+## Dos niveles de decisión
+
+PX4 corrige el equilibrio cientos de veces por segundo. Nuestro código decide cosas lentas: a qué
+altura subir, cuándo aterrizar. Si nuestro código va lento, el dron **no se cae**; sigue estable
+esperando órdenes. En un dron real ocurre lo mismo: PX4 iría en la controladora de vuelo y nuestro
+código en un ordenador a bordo.
+
+## Por qué comparten red
+
+`control` y `gui` usan `network_mode: "service:sim"`, así que para los tres `localhost` es el mismo.
+Evita publicar puertos UDP a través de Windows, una fuente habitual de fallos difíciles de ver.
+
+## Preparado para lo que viene
+
+Las misiones usan la interfaz `Drone` ([interface.py](../src/drone_lab/control/interface.py)), no MAVSDK.
+
+- **ROS 2:** otra clase que cumpla `Drone`, u otros nodos conectados a PX4 por uXRCE-DDS.
+- **MCP:** un servidor que exponga métodos de `Drone` como herramientas para un agente. Los límites de
+  seguridad deben quedar por debajo de esa capa, para que ninguna orden pueda saltárselos.

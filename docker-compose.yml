@@ -1,0 +1,71 @@
+name: drone-lab
+
+services:
+  # PX4 (autopiloto) + Gazebo (física y sensores) en un mismo contenedor.
+  sim:
+    # Tag para las personas, digest para garantizar que siempre es la misma imagen.
+    image: &sim_image px4io/px4-sitl-gazebo:v1.18.0@sha256:3b8c020d54dc23f508e90ba39566611a2606138aface2a6404991648382e1a52
+    container_name: drone-lab-sim
+    entrypoint: ["/bin/sh", "/lab/entrypoint.sh"]
+    command: ["-d"]            # modo demonio: sin consola interactiva
+    environment:
+      HEADLESS: "1"            # la ventana 3D va aparte, en el servicio "gui"
+      PX4_SIM_MODEL: gz_x500
+      PX4_GZ_WORLD: default
+      GZ_PARTITION: drone-lab  # solo se ven entre sí procesos con la misma partición
+    volumes:
+      - ./simulation:/lab:ro
+    healthcheck:
+      # Responde solo cuando el módulo "commander" de PX4 está en marcha.
+      test: ["CMD", "/opt/px4-gazebo/bin/px4-commander", "status"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+    stop_grace_period: 5s
+
+  # Código de vuelo. Contenedor de usar y tirar: `docker compose run --rm control ...`
+  control:
+    profiles: [tools]
+    build:
+      context: .
+      dockerfile: docker/control.Dockerfile
+    image: drone-lab-control:dev
+    # Comparte la red de "sim": para ambos, localhost es el mismo. Evita NAT de UDP.
+    network_mode: "service:sim"
+    depends_on:
+      sim:
+        condition: service_healthy
+    volumes:
+      - ./src:/app/src:ro
+      - ./tests:/app/tests:ro
+      - ./data:/app/data
+
+  # Ventana 3D de Gazebo en el escritorio de Windows (vía WSLg), renderizada en la GPU.
+  gui:
+    profiles: [gui]
+    image: *sim_image
+    container_name: drone-lab-gui
+    network_mode: "service:sim"
+    depends_on:
+      sim:
+        condition: service_healthy
+    entrypoint: ["gz"]
+    command: ["sim", "-g"]
+    environment:
+      GZ_PARTITION: drone-lab
+      DISPLAY: ":0"
+      QT_QPA_PLATFORM: xcb
+      # OpenGL traducido a Direct3D 12: así llega WSL2 a la GPU para dibujar.
+      GALLIUM_DRIVER: d3d12
+      MESA_D3D12_DEFAULT_ADAPTER_NAME: NVIDIA
+      LD_LIBRARY_PATH: /usr/lib/wsl/lib
+    volumes:
+      - /run/desktop/mnt/host/wslg/.X11-unix:/tmp/.X11-unix
+      - /usr/lib/wsl:/usr/lib/wsl:ro
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
