@@ -4,22 +4,18 @@
 
 - **Hito 1: vuelo por código.**
 - **Hito 2: patrulla con límites de seguridad.**
+- **Hito 3: percepción.** Personas y vehículos con YOLO, con FPS y latencia medidos.
 
 Resultados en [el diario](09-diario-de-aprendizaje.md).
 
-## Siguiente: hito 3, percepción
+## Siguiente: hito 4, eventos y parte
 
-- Cámara del simulador conectada a OpenCV.
-- Personas y vehículos en el mundo simulado.
-- YOLO en la GPU, con frames anotados.
-- FPS y latencia medidos, por separado para la cámara y para YOLO.
+- Agrupar detecciones: un vehículo visto en 80 frames es **un** evento, no 80.
+- Calcular dónde está cada objeto. Hay que añadir cabeceo y alabeo a la telemetría.
+- Guardarlo en SQLite y generar el parte con tiempos, posiciones y capturas.
 
-Riesgo principal: la ventana 3D usa la GPU, pero el sensor de cámara sin pantalla va por otra vía (EGL) y
-puede acabar en la CPU.
-
-## Resto del MVP
-
-- **Hito 4: eventos.** SQLite y parte de misión con tiempos, posiciones y capturas.
+Riesgo principal: la precisión de la posición. En el simulador se puede medir, porque sabemos dónde está cada
+objeto.
 
 ## Después del MVP
 
@@ -33,3 +29,10 @@ puede acabar en la CPU.
 
 - Viento. Los resultados son con aire en calma.
 - Pérdida de GPS y fallo de motor.
+
+## Pendiente de probar en la percepción
+
+- Objetivos en movimiento: hoy todos están quietos.
+- Fondos con árboles, edificios u otros objetos que confundan.
+- Poca luz y otras alturas de vuelo.
+- Imágenes reales.

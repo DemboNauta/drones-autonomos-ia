@@ -58,6 +58,28 @@ sequenceDiagram
   P-->>N: en tierra y desarmado
 ```
 
+## Vídeo y detecciones (funciona)
+
+```mermaid
+sequenceDiagram
+  participant G as Gazebo
+  participant C as camera.py
+  participant Y as detector.py
+  participant W as watch.py
+  participant D as data/vision-*
+  G->>C: imagen, 15 por segundo
+  Note over C: guarda solo la última
+  W->>C: dame la más reciente
+  C-->>W: imagen y hora
+  W->>Y: detectar
+  Y-->>W: personas y vehículos
+  W->>D: detections.jsonl, frame anotado, metrics.json
+```
+
+Cada línea de `detections.jsonl` es una imagen **con** detecciones: `time_utc`, `sim_time_s`, `image` (o `null` si
+no se guardó) y `detections`. La latencia que medimos va desde que la imagen llega hasta que hay resultado; no
+incluye lo que tarda Gazebo en dibujarla y enviarla.
+
 ## Columnas del CSV
 
 | Columna | Significado |
@@ -74,11 +96,13 @@ sequenceDiagram
 | `waypoint` | Puntos de la ruta alcanzados. Vacío si no hay ruta |
 | `armed`, `ready_to_fly` | Motores habilitados; PX4 permite volar |
 
-## Vídeo, detecciones y eventos (previsto)
+## Eventos (previsto, hito 4)
 
-1. **Vídeo (hito 3):** cámara de Gazebo → gz-transport → OpenCV.
-2. **Detecciones (hito 3):** imagen → YOLO → clase, confianza y recuadro.
-3. **Eventos (hito 4):** detección + `DroneState` del mismo instante → posición estimada → SQLite → parte.
+Detección + `DroneState` del mismo instante → posición estimada → SQLite → parte.
 
-El punto delicado es "del mismo instante": cruzar una imagen con una posición posterior desplaza el
-evento en el mapa.
+Dos puntos delicados:
+
+- **"Del mismo instante":** cruzar una imagen con una posición posterior desplaza el evento en el mapa. El CSV y
+  las detecciones llevan ambos hora UTC para poder unirlos.
+- **La inclinación:** la cámara va fija al dron, que se inclina al acelerar y frenar, y con él lo que ve. El CSV
+  aún no guarda cabeceo ni alabeo; harán falta para calcular posiciones.

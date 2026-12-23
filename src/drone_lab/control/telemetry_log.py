@@ -1,6 +1,7 @@
-"""Guarda el estado del dron en CSV a ritmo fijo."""
+"""Guarda el estado del dron en CSV a ritmo fijo, y lo vuelve a leer."""
 
 import asyncio
+import bisect
 import csv
 import time
 from dataclasses import asdict, fields
@@ -49,3 +50,22 @@ class TelemetryLog:
             "phase": self.phase,
             **asdict(self._state),
         })
+
+
+class TelemetryTrack:
+    """Telemetría grabada, para saber cómo estaba el dron en un instante dado."""
+
+    def __init__(self, path: Path) -> None:
+        with path.open(encoding="utf-8") as file:
+            self.rows = [r for r in csv.DictReader(file) if r["relative_altitude_m"]]
+        self._times = [datetime.fromisoformat(r["time_utc"]).timestamp() for r in self.rows]
+
+    def at(self, time_utc: str, tolerance_s: float = 0.5) -> dict[str, str] | None:
+        """Fila más cercana, o None si no hay ninguna suficientemente próxima."""
+        wanted = datetime.fromisoformat(time_utc).timestamp()
+        i = bisect.bisect(self._times, wanted)
+        near = min(range(max(0, i - 1), min(len(self.rows), i + 1)),
+                   key=lambda k: abs(self._times[k] - wanted), default=None)
+        if near is None or abs(self._times[near] - wanted) > tolerance_s:
+            return None
+        return self.rows[near]

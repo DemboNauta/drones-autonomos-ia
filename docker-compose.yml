@@ -1,5 +1,19 @@
 name: drone-lab
 
+# Acceso a la GPU para dibujar desde WSL2: Mesa traduce OpenGL a Direct3D 12.
+x-gpu-render: &gpu_render
+  GALLIUM_DRIVER: d3d12
+  MESA_D3D12_DEFAULT_ADAPTER_NAME: NVIDIA
+  LD_LIBRARY_PATH: /usr/lib/wsl/lib
+
+x-gpu: &gpu
+  resources:
+    reservations:
+      devices:
+        - driver: nvidia
+          count: 1
+          capabilities: [gpu]
+
 services:
   # PX4 (autopiloto) + Gazebo (física y sensores) en un mismo contenedor.
   sim:
@@ -10,9 +24,11 @@ services:
     entrypoint: ["/bin/sh", "/lab/entrypoint.sh"]
     command: ["-d"]            # modo demonio: sin consola interactiva
     environment:
+      <<: *gpu_render          # sin esto la cámara se dibuja en CPU: más lenta y ocupa 5 núcleos
       HEADLESS: "1"            # la ventana 3D va aparte, en el servicio "gui"
-      PX4_SIM_MODEL: gz_x500
-      PX4_GZ_WORLD: default
+      PX4_SIM_MODEL: gz_x500_mono_cam
+      PX4_GZ_WORLD: ${SIM_WORLD:-patrulla}  # "default" es un suelo vacío
+      GZ_SIM_RESOURCE_PATH: /lab/assets     # donde busca los "model://..."
       # PX4_PARAM_X fija el parámetro X al arrancar. Batería simulada: segundos en vaciarse...
       PX4_PARAM_SIM_BAT_DRAIN: ${SIM_BAT_DRAIN:-900}
       # ...y mínimo al que llega. Por defecto es 50 %: el failsafe de batería nunca saltaría.
@@ -21,6 +37,10 @@ services:
       GZ_PARTITION: drone-lab  # solo se ven entre sí procesos con la misma partición
     volumes:
       - ./simulation:/lab:ro
+      - ./simulation/worlds/patrulla.sdf:/opt/px4-gazebo/share/gz/worlds/patrulla.sdf:ro
+      - ./simulation/models/x500_mono_cam/model.sdf:/opt/px4-gazebo/share/gz/models/x500_mono_cam/model.sdf:ro
+      - /usr/lib/wsl:/usr/lib/wsl:ro
+    deploy: *gpu
     healthcheck:
       # Responde solo cuando el módulo "commander" de PX4 está en marcha.
       test: ["CMD", "/opt/px4-gazebo/bin/px4-commander", "status"]
@@ -47,6 +67,26 @@ services:
       - ./missions:/app/missions:ro
       - ./data:/app/data
 
+  # Cámara + YOLO. `docker stop` (o Ctrl+C) lo cierra guardando las métricas.
+  perception:
+    profiles: [tools]
+    build:
+      context: .
+      dockerfile: docker/perception.Dockerfile
+    image: drone-lab-perception:dev
+    network_mode: "service:sim"
+    depends_on:
+      sim:
+        condition: service_healthy
+    environment:
+      GZ_PARTITION: drone-lab
+    volumes:
+      - ./src:/app/src:ro
+      - ./tests:/app/tests:ro
+      - ./simulation/assets:/app/simulation/assets:ro
+      - ./data:/app/data
+    deploy: *gpu
+
   # Ventana 3D de Gazebo en el escritorio de Windows (vía WSLg), renderizada en la GPU.
   gui:
     profiles: [gui]
@@ -59,20 +99,13 @@ services:
     entrypoint: ["gz"]
     command: ["sim", "-g"]
     environment:
+      <<: *gpu_render
       GZ_PARTITION: drone-lab
       DISPLAY: ":0"
       QT_QPA_PLATFORM: xcb
-      # OpenGL traducido a Direct3D 12: así llega WSL2 a la GPU para dibujar.
-      GALLIUM_DRIVER: d3d12
-      MESA_D3D12_DEFAULT_ADAPTER_NAME: NVIDIA
-      LD_LIBRARY_PATH: /usr/lib/wsl/lib
+      GZ_SIM_RESOURCE_PATH: /lab/assets
     volumes:
       - /run/desktop/mnt/host/wslg/.X11-unix:/tmp/.X11-unix
       - /usr/lib/wsl:/usr/lib/wsl:ro
-    deploy:
-      resources:
-        reservations:
-          devices:
-            - driver: nvidia
-              count: 1
-              capabilities: [gpu]
+      - ./simulation:/lab:ro
+    deploy: *gpu

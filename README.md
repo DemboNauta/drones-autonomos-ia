@@ -3,21 +3,25 @@
 Laboratorio de autonomía para drones en simulación: un dron que patrulla un perímetro, detecta
 personas y vehículos y genera un parte de misión. Proyecto civil y educativo, sin hardware real.
 
-**Estado:** hitos 1 y 2 de 4 completados. El dron patrulla un perímetro por código, vuelve a casa y
-respeta geovalla, techo y batería mínima. Ver el [roadmap](docs/08-roadmap.md).
+**Estado:** hitos 1, 2 y 3 de 4 completados. El dron patrulla un perímetro, respeta sus límites de
+seguridad y detecta personas y vehículos con YOLO a 15 FPS. Ver el [roadmap](docs/08-roadmap.md).
+
+![Detecciones durante una patrulla](docs/img/deteccion.jpg)
 
 ## Arranque rápido
 
-Requisitos: Windows 11, WSL2 y Docker Desktop ([instalación paso a paso](docs/03-instalacion-y-arranque.md)).
+Requisitos: Windows 11, GPU NVIDIA, WSL2 y Docker Desktop ([instalación paso a paso](docs/03-instalacion-y-arranque.md)).
 
 ```powershell
 .\scripts\start.ps1 -Gui     # simulador + ventana 3D
 .\scripts\check.ps1          # ¿está todo vivo?
 .\scripts\fly.ps1            # despega a 10 m, espera 20 s y aterriza
 .\scripts\patrol.ps1         # patrulla el perímetro y vuelve a casa
+.\scripts\patrol.ps1 -Vision # igual, detectando personas y vehículos
 .\scripts\stop.ps1           # parar todo
 .\scripts\smoke-hito1.ps1    # prueba completa del hito 1
 .\scripts\smoke-hito2.ps1    # prueba del hito 2: seis vuelos en paralelo
+.\scripts\smoke-hito3.ps1    # prueba del hito 3: detección y rendimiento
 ```
 
 ## Documentación
@@ -39,13 +43,13 @@ Requisitos: Windows 11, WSL2 y Docker Desktop ([instalación paso a paso](docs/0
 
 ```
 missions/     rutas y límites de cada patrulla (TOML)
-simulation/   configuración del simulador PX4 + Gazebo
+simulation/   simulador PX4 + Gazebo: mundo, cámara y arranque
 src/drone_lab/
   control/    vuelo y telemetría
-  perception/ cámara y YOLO (hito 3)
+  perception/ cámara y YOLO
   events/     eventos e informes (hito 4)
 scripts/      arranque, parada y comprobación
-docker/       imagen del código de control
+docker/       imágenes de control y de percepción
 tests/        tests unitarios y vuelos que fuerzan los límites
 data/         telemetría generada (fuera de git)
 ```
@@ -57,6 +61,9 @@ data/         telemetría generada (fuera de git)
 | PX4 | 1.18.0 | [Imágenes SITL](https://docs.px4.io/v1.18/en/simulation/px4_sitl_prebuilt_packages) |
 | Gazebo Harmonic | 8.15.0 (incluido en la imagen) | [gazebosim.org](https://gazebosim.org/docs/harmonic/) |
 | MAVSDK (`mavsdk-grpc`) | 4.6.0 | [Repositorio](https://github.com/mavlink/MAVSDK-Python), [cambio de nombre](https://mavsdk.mavlink.io/main/en/python/migration.html) |
+| PyTorch | 2.14.1 con CUDA 12.6 | [pytorch.org](https://docs.pytorch.org/docs/stable/index.html) |
+| Ultralytics YOLO26 | 8.4.254 | [docs.ultralytics.com](https://docs.ultralytics.com/models/yolo26/) |
+| OpenCV | 4.12.0 | [docs.opencv.org](https://docs.opencv.org/4.12.0/) |
 | Python | 3.12 | [docs.python.org](https://docs.python.org/3.12/) |
 | Docker Desktop | 4.103.0 | [Instalación en Windows](https://docs.docker.com/desktop/setup/install/windows-install/) |
 
@@ -64,4 +71,6 @@ Las imágenes Docker están fijadas también por digest.
 
 ## Licencia
 
-[AGPL-3.0](LICENSE), la misma que Ultralytics YOLO, prevista para el hito 3.
+[AGPL-3.0](LICENSE), la misma que Ultralytics YOLO. Los modelos 3D de personas y vehículos son de OpenRobotics
+([Gazebo Fuel](scripts/fetch-assets.ps1), CC0) y se descargan al arrancar; no
+están en el repo.

@@ -9,6 +9,7 @@ import pytest
 from drone_lab.control.check_patrol import check, closest_passes
 from drone_lab.control.geo import distance_to_edge, inside, to_latlon, to_offset
 from drone_lab.control.route import find_problems, load_route
+from drone_lab.control.telemetry_log import TelemetryTrack
 
 ROUTE = load_route(Path(__file__).parent.parent / "missions" / "perimetro.toml")
 HOME = (47.4, 8.5)
@@ -94,3 +95,14 @@ def test_battery_scenario_needs_a_cut_route():
 
 def test_never_armed_fails():
     assert not math.prod(p for _, p, _ in check([], ROUTE, "patrol"))
+
+
+def test_telemetry_lookup_by_time(tmp_path):
+    path = tmp_path / "t.csv"
+    path.write_text("time_utc,relative_altitude_m,phase\n"
+                    "2026-01-01T10:00:00.000+00:00,1,takeoff\n"
+                    "2026-01-01T10:00:00.100+00:00,2,patrol\n", encoding="utf-8")
+    track = TelemetryTrack(path)
+    assert track.at("2026-01-01T10:00:00.040+00:00")["phase"] == "takeoff"
+    assert track.at("2026-01-01T10:00:00.300+00:00")["phase"] == "patrol"
+    assert track.at("2026-01-01T10:00:02.000+00:00") is None  # demasiado lejos: mejor no inventar

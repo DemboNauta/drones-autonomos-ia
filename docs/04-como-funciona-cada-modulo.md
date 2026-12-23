@@ -90,6 +90,44 @@ La misión del hito 1: conectar, esperar, despegar, mantenerse, aterrizar.
 - **Por qué va aparte:** el código que vuela no debe ponerse su propia nota. Los tests comprueban que
   **suspende** vuelos malos.
 
-## `perception/` y `events/`
+## `perception/camera.py`
 
-Vacíos hasta los hitos 3 y 4.
+- **Entra:** el topic de la cámara de Gazebo.
+- **Sale:** la imagen más reciente, en BGR, con su hora.
+- **Por qué no hay cola:** si YOLO se retrasa, es mejor saltarse imágenes que ver el pasado. Un test lo comprueba
+  con un detector lento.
+
+## `perception/detector.py`
+
+- **Entra:** una imagen.
+- **Sale:** lista de `Detection`: etiqueta, clase original, confianza y recuadro.
+- **Lo esencial:** de las 80 clases de COCO usa cinco, agrupadas en `persona` y `vehiculo`. Descarta las de poca
+  confianza y une las repetidas: YOLO puede dar el mismo vehículo como "car" y "truck" a la vez.
+
+## `perception/watch.py`
+
+El programa que une cámara y detector.
+
+- **Entra:** `--out`, `--weights`, `--image-size`, `--seconds`.
+- **Sale:** una carpeta con `detections.jsonl`, `frames/` (como mucho uno por segundo) y `metrics.json`.
+- **Cierre:** al recibir `Ctrl+C` o `docker stop` termina la imagen en curso y guarda las métricas.
+
+## `perception/check_vision.py`
+
+- **Entra:** esa carpeta y el CSV del mismo vuelo.
+- **Sale:** `[OK]` o `[FALLO]` por criterio.
+- **Lo esencial:** solo cuenta lo detectado durante la patrulla, y exige que en un mundo vacío casi no detecte nada.
+  Un detector que viera personas en todas partes aprobaría sin ese control.
+
+## `simulation/worlds/` y `simulation/models/`
+
+`patrulla.sdf` coloca tres personas y cuatro vehículos junto a la ruta. `x500_mono_cam` es el dron de PX4 con
+nuestra cámara: 1280x720, 15 Hz e inclinada 40° hacia abajo. Docker lo monta encima del original.
+
+## `scripts/fetch-assets.ps1`
+
+Descarga modelos 3D y pesos con versión fija, y rechaza cualquier archivo cuyo SHA-256 no coincida.
+
+## `events/`
+
+Vacío hasta el hito 4.

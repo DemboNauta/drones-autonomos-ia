@@ -1,14 +1,20 @@
-# Ejecuta UN escenario del hito 2 en su propio simulador. Lo llama smoke-hito2.ps1.
-param([Parameter(Mandatory)][ValidateSet('patrol', 'fence', 'altitude', 'battery', 'link', 'cancel')][string]$Name)
+# Ejecuta UN escenario en su propio simulador. Lo llama Invoke-Scenarios (_common.ps1).
+param(
+    [Parameter(Mandatory)][ValidateSet('patrol', 'fence', 'altitude', 'battery', 'link', 'cancel', 'vision', 'vision-empty')][string]$Name,
+    [Parameter(Mandatory)][string]$Out
+)
 . "$PSScriptRoot\_common.ps1"
 $ErrorActionPreference = 'Continue'
 # Otro nombre de proyecto = otros contenedores y otra red: no toca el simulador de uso normal.
 $env:COMPOSE_PROJECT_NAME = "drone-lab-test-$Name"
 $env:QGC_LINK = '0'   # un QGroundControl abierto mantendria vivo el enlace
 $env:SIM_BAT_DRAIN = if ($Name -eq 'battery') { '100' } else { '900' }
-$csv = "data/smoke-hito2/$Name.csv"
+# Solo "vision" necesita personas y vehiculos; el resto vuela en un mundo vacio.
+$env:SIM_WORLD = if ($Name -eq 'vision') { 'patrulla' } else { 'default' }
+$csv = "$Out/$Name.csv"
 $sim = "$env:COMPOSE_PROJECT_NAME-sim"
 $pilot = "$env:COMPOSE_PROJECT_NAME-pilot"
+$eyes = "$env:COMPOSE_PROJECT_NAME-eyes"
 
 function Invoke-Control { docker compose --profile tools run --rm control @args }
 
@@ -41,6 +47,19 @@ try {
             # 2 = "PX4 corto la mision": justo lo que se busca.
             if ($LASTEXITCODE -eq 2) { Invoke-Control drone_lab.control.check_patrol battery $csv --laps 3; $code = $LASTEXITCODE }
         }
+        { $_ -in 'vision', 'vision-empty' } {
+            docker compose --profile tools run -d --name $eyes perception drone_lab.perception.watch --out "$Out/$Name" | Out-Null
+            if (-not (Wait-Log $eyes 'Vigilando' 90)) { docker logs $eyes; throw 'la percepcion no arranco' }
+            Invoke-Control drone_lab.control.patrol --csv $csv
+            $patrol = $LASTEXITCODE
+            docker stop -t 20 $eyes | Out-Null   # SIGTERM: cierra y escribe metrics.json
+            docker logs $eyes
+            if ($patrol -eq 0) {
+                # [string[]]: sin el, PowerShell reduce la lista a un texto y @flags lo pasa letra a letra.
+                [string[]]$flags = if ($Name -eq 'vision-empty') { '--empty-world' } else { @() }
+                Invoke-Control drone_lab.perception.check_vision "$Out/$Name" $csv @flags; $code = $LASTEXITCODE
+            }
+        }
         'link' {
             if (Start-PatrolInBackground) {
                 docker kill $pilot | Out-Null
@@ -61,7 +80,7 @@ try {
     Write-Output "[INFO] $rtf"
 } catch { Write-Output "[FALLO] $_" }
 finally {
-    docker rm -f $pilot 2>$null | Out-Null
+    docker rm -f $pilot $eyes 2>$null | Out-Null
     docker compose --profile tools down 2>$null | Out-Null
 }
 exit $code

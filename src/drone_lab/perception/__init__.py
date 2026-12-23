@@ -1,1 +1,1 @@
-"""Percepción (cámara + YOLO). Se implementa en el hito 3."""
+"""Percepción: cámara -> YOLO -> detecciones. Ejecutable: `drone_lab.perception.watch`."""

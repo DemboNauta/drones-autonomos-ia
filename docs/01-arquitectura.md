@@ -17,7 +17,7 @@ flowchart LR
     end
     CTL["control<br/>MAVSDK"]
     GUI["gui"]
-    PER["percepción<br/>hito 3"]
+    PER["perception<br/>YOLO en GPU"]
     EVT["eventos<br/>hito 4"]
   end
   PS --> Docker
@@ -27,7 +27,8 @@ flowchart LR
   PX4 -->|MAVLink UDP 14550| QGC
   GZ -->|gz-transport| GUI --> WIN
   CTL -->|CSV| DATA
-  GZ -.->|imágenes| PER -.->|detecciones| EVT
+  GZ -->|imágenes| PER -->|JSON, frames| DATA
+  PER -.->|detecciones| EVT
   CTL -.->|posición| EVT -.-> DATA
 ```
 
@@ -38,6 +39,7 @@ flowchart LR
 | Gazebo | Simula el mundo: gravedad, motores, sensores | contenedor `sim` |
 | PX4 | Pilota: estabiliza y ejecuta órdenes como "despega" | contenedor `sim` |
 | Control | Decide qué órdenes dar y registra telemetría | contenedor `control` |
+| Percepción | Mira por la cámara y detecta personas y vehículos | contenedor `perception` |
 | GUI | Dibuja el mundo. Es solo un espectador | contenedor `gui` |
 
 ## Dos niveles de decisión
@@ -66,9 +68,14 @@ stateDiagram-v2
   Aterrizaje --> [*]
 ```
 
+## Percepción separada del vuelo
+
+`perception` no manda nada al dron: solo mira. Si YOLO se cuelga, la patrulla sigue. Va en otra imagen
+porque pesa 11,5 GB y sus dependencias no tienen que ver con volar.
+
 ## Por qué comparten red
 
-`control` y `gui` usan `network_mode: "service:sim"`, así que para los tres `localhost` es el mismo.
+`control`, `perception` y `gui` usan `network_mode: "service:sim"`, así que para todos `localhost` es el mismo.
 Evita publicar puertos UDP a través de Windows, una fuente habitual de fallos difíciles de ver.
 
 ## Preparado para lo que viene

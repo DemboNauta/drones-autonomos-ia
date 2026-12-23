@@ -109,3 +109,64 @@ Porque una ruta así se rechaza en tierra y el dron nunca llegaría al límite. 
 Aterriza donde está. Con tan poca batería, un aterrizaje controlado fuera de casa es mejor que caer por el
 camino.
 </details>
+
+## Hito 3 · Percepción (23-12-2026)
+
+### Resultado medido
+
+Una patrulla completa con `patrol.ps1 -Vision`, en una RTX 2080 Ti que a la vez dibujaba el simulador:
+
+| Medida | Valor |
+|---|---|
+| Cámara | 15,0 FPS, 1280x720 |
+| Imágenes procesadas | 1560 de 1560 |
+| YOLO, por imagen | 24 ms (p50), 37 ms (p95) |
+| Desde que llega la imagen hasta el resultado | 29 ms (p50), 42 ms (p95) |
+| Techo de YOLO sin esperar a la cámara | 47 FPS |
+
+Limita la cámara, no YOLO: sobra margen para unos 30 FPS. La latencia no incluye el dibujado en Gazebo.
+
+`smoke-hito3.ps1` vuela dos patrullas a la vez:
+
+| Mundo | Frames con persona | Frames con vehículo | Falsos |
+|---|---|---|---|
+| Con objetivos | 98 | 208 | No se miden aquí |
+| Vacío | 0 | 0 | 0 de 1577 |
+
+Las cifras cuentan frames, no objetos: el mismo coche sale en decenas.
+
+### Qué se aprende
+
+- **Contar aciertos no basta.** El mundo vacío descubrió que YOLO veía una persona en la sombra del propio dron.
+  Con objetivos delante, ese error parecía un acierto más.
+- **El modelo pequeño no era más rápido.** `m` tarda casi lo mismo que `n` y ve el doble de vehículos. Sin medir
+  habríamos elegido peor.
+- **Desconfía también de tu medición.** Al comparar modelos salían detecciones "falsas" que eran vehículos reales:
+  el cálculo ignoraba que el dron se inclina. Se vio al revisar los casos uno a uno.
+
+### Pruébalo tú
+
+1. `.\scripts\patrol.ps1 -Vision` y abre `frames/` en la última carpeta `data/vision-*`.
+2. En `detector.py`, baja `persona` a 0,3 en `MIN_CONFIDENCE` y vuela en el mundo vacío. ¿Qué ve?
+3. Mueve un vehículo en `patrulla.sdf`, reinicia el simulador y comprueba que lo sigue detectando.
+4. Sube la cámara a 30 Hz en `model.sdf`. ¿Aguanta YOLO? Mira `processed_fps` y el p95.
+5. Busca en `frames/` un vehículo sin recuadro. ¿Qué tiene de distinto esa vista?
+
+### Comprobación
+
+<details><summary>1. YOLO aguanta 47 FPS pero procesamos 15. ¿Por qué?</summary>
+
+Porque la cámara envía 15 por segundo. YOLO termina y espera a la siguiente.
+</details>
+
+<details><summary>2. Si YOLO tardara 200 ms, ¿por qué no conviene una cola de imágenes?</summary>
+
+Porque llegarían más de las que salen y la cola crecería: cada detección hablaría de un pasado más lejano. Es
+mejor saltarse imágenes y mirar siempre la última.
+</details>
+
+<details><summary>3. ¿Por qué hay que probar en un mundo vacío?</summary>
+
+Porque un detector que dijera "persona" siempre acertaría en todas las imágenes con personas. Solo sin objetivos se
+ven los falsos positivos.
+</details>

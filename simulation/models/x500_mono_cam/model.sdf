@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Sustituye al modelo x500_mono_cam de PX4. El original lleva 1280x960 a 30 Hz mirando al
+     horizonte; para vigilar el suelo desde 12 m conviene inclinarla y bajar la frecuencia.
+     Se conserva el nombre porque PX4 lo asocia a un tipo de aeronave. -->
+<sdf version="1.9">
+  <model name="x500_mono_cam">
+    <include merge="true">
+      <uri>x500</uri>
+    </include>
+    <link name="camera_link">
+      <!-- 0.70 rad = 40 grados hacia abajo -->
+      <pose relative_to="base_link">0.14 0 0.02 0 0.70 0</pose>
+      <inertial>
+        <mass>0.05</mass>
+        <inertia><ixx>0.00004</ixx><iyy>0.00004</iyy><izz>0.00004</izz></inertia>
+      </inertial>
+      <sensor name="camera" type="camera">
+        <gz_frame_id>camera_link</gz_frame_id>
+        <camera>
+          <horizontal_fov>1.2</horizontal_fov>
+          <image><width>1280</width><height>720</height></image>
+          <clip><near>0.1</near><far>300</far></clip>
+        </camera>
+        <always_on>1</always_on>
+        <update_rate>15</update_rate>
+      </sensor>
+    </link>
+    <joint name="CameraJoint" type="fixed">
+      <parent>base_link</parent>
+      <child>camera_link</child>
+    </joint>
+  </model>
+</sdf>

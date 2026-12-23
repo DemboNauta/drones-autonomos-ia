@@ -35,7 +35,7 @@ Docker Desktop, sin Ubuntu. Verificado: `GL_RENDERER = D3D12 (NVIDIA GeForce RTX
 
 ## D7. CSV para la telemetría
 
-Se abre con cualquier herramienta. Los eventos del hito 4 irán en SQLite, donde sí hay que consultar.
+Se abre con cualquier herramienta. Los eventos del hito 4 irán en SQLite, que permite hacer consultas.
 
 ## D8. Un solo programa de control a la vez
 
@@ -44,7 +44,7 @@ Dos programas escuchando en UDP 14540 se reparten los mensajes y ambos creen hab
 
 ## D9. Licencia AGPL-3.0
 
-Es la de Ultralytics YOLO, prevista para el hito 3. Usar la misma en un repo público evita conflictos.
+Es la de Ultralytics YOLO, la que usamos para detectar. Usar la misma en un repo público evita conflictos.
 **Alternativa:** un detector con licencia permisiva, si algún día se quiere cerrar el código.
 
 ## D10. La ruta la vuela PX4 (modo misión), no nuestro programa
@@ -73,6 +73,49 @@ más si se vuela más rápido o con viento (no probado).
 
 Cada escenario del hito 2 tiene su simulador, con otro nombre de proyecto de Compose. Los seis tardan unos dos
 minutos y mantienen el tiempo real en este equipo (6 núcleos).
+
+## D14. La cámara se dibuja en la GPU sin pantalla
+
+Medido con el dron en tierra y la cámara original de PX4 (1280x960 a 30 Hz):
+
+| Vía | FPS | CPU del simulador |
+|---|---|---|
+| Por defecto (CPU) | 22,3 | 497 % (cinco núcleos) |
+| GPU sin pantalla (EGL) | 29,7 | 135 % |
+| GPU con pantalla (WSLg) | 30,1 | 128 % |
+
+Se elige EGL: rinde casi igual y no depende de una ventana. **Coste:** el simulador exige ahora GPU NVIDIA.
+
+## D15. Leer Gazebo directamente, sin ROS 2 ni vídeo por red
+
+Los bindings oficiales de gz-transport entregan la imagen original con su hora. **Coste:** solo existen como paquetes de
+Ubuntu, así que la imagen de percepción parte de Ubuntu 24.04. Con un dron real solo cambiaría `camera.py`.
+
+## D16. YOLO26 `m` a 960 px
+
+Comparados sobre los mismos 182 frames de una patrulla, usando la posición conocida de cada objeto. "Vistos" son
+objetos bien encuadrados que se detectaron. Todos con umbral 0,4 y el simulador parado:
+
+| Modelo | Personas | Vehículos | Tiempo |
+|---|---|---|---|
+| `n` a 960 | 18 de 18 | 15 de 36 | 17,7 ms |
+| `s` a 960 | 18 de 18 | 26 de 36 | 19,5 ms |
+| **`m` a 960** | **18 de 18** | **30 de 36** | **18,8 ms** |
+
+El grande cuesta casi lo mismo, porque a este tamaño la GPU no es el cuello de botella. La muestra es pequeña y
+de un solo mundo: sirve para elegir, no para presumir de precisión.
+
+## D17. Umbral de confianza distinto por clase
+
+Con 0,4 para todo, YOLO tomaba la **sombra del propio dron** por una persona, con hasta 0,68. Las personas que se veían
+enteras daban 0,80 o más. Se pide 0,7 a las personas y 0,4 a los vehículos.
+**Coste:** se pierden personas cortadas por el borde de la imagen, que suelen aparecer enteras en otro frame.
+**Límite:** está ajustado a este simulador. Con imágenes reales habría que medirlo de nuevo.
+
+## D18. JSON por líneas para las detecciones
+
+Una línea por imagen: se puede leer aunque el programa muera a medias. Los eventos, que hay que consultar, irán en
+SQLite.
 
 ## Dos capas de seguridad
 

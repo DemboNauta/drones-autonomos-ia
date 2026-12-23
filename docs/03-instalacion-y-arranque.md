@@ -5,7 +5,8 @@
 - Windows 11 (sirve Home) con la virtualización activada.
 - 16 GB de RAM como mínimo; probado con 32 GB.
 - Unos 30 GB libres para todo el MVP (estimación).
-- GPU NVIDIA para la ventana 3D tal como está configurada. El vuelo sin ventana no la usa.
+- GPU NVIDIA con driver reciente. El simulador la usa para la cámara, y YOLO para detectar. Probado con una
+  RTX 2080 Ti de 11 GB.
 
 ## Instalación
 
@@ -36,6 +37,9 @@ processors=10
 swap=4GB
 ```
 
+El primer arranque descarga y construye la imagen de percepción (11,5 GB): unos 15 minutos en el equipo de
+desarrollo. También baja los modelos 3D y los pesos de YOLO (130 MB), comprobando su SHA-256.
+
 No hace falta instalar Python, PX4 ni Gazebo: van en los contenedores. Tampoco Ubuntu; en el equipo de
 desarrollo está instalado, pero el proyecto no lo usa.
 
@@ -57,10 +61,12 @@ Con Docker Desktop abierto, desde la raíz del repo:
 | `.\scripts\fly.ps1 -Altitude 15 -Hover 30` | Vuela a 15 m durante 30 s |
 | `.\scripts\patrol.ps1 -Laps 2` | Patrulla dos vueltas y vuelve a casa |
 | `.\scripts\patrol.ps1 -Route missions/otra.toml` | Patrulla con otra ruta |
+| `.\scripts\patrol.ps1 -Vision` | Patrulla detectando. Resultados en `data/vision-*` |
 | `.\scripts\stop.ps1` | Para todo. Conserva `data/` |
 | `.\scripts\smoke-hito1.ps1` | Reinicia el simulador, vuela y juzga el resultado |
 | `.\scripts\smoke-hito2.ps1` | Seis vuelos en paralelo, uno por escenario. No toca tu simulador |
 | `.\scripts\smoke-hito2.ps1 -Only fence` | Solo ese escenario |
+| `.\scripts\smoke-hito3.ps1` | Dos patrullas con cámara: con objetivos y en un mundo vacío |
 
 `Ctrl+C` hace **aterrizar** al dron en `fly.ps1` y **volver a casa** en `patrol.ps1`. Espera a que termine: un segundo `Ctrl+C` corta
 también el aterrizaje.
@@ -81,6 +87,18 @@ Después ejecuta `stop.ps1` y `start.ps1`. Para deshacerlo, borra la variable y 
 
 ```powershell
 Remove-Item Env:SIM_BAT_DRAIN
+```
+
+## Cambiar lo que hay en el mundo
+
+Los objetivos están en [patrulla.sdf](../simulation/worlds/patrulla.sdf). Cada uno es un bloque `<include>`;
+en `<pose>`, los dos primeros números son metros al **este** y al **norte**, al revés que en las rutas. Después,
+`stop.ps1` y `start.ps1`.
+
+Para volar en un mundo vacío, antes de arrancar:
+
+```powershell
+$env:SIM_WORLD = 'default'
 ```
 
 ## Cómo saber que está vivo

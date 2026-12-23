@@ -21,6 +21,14 @@
 | P | `AttributeError` siguiendo un tutorial de MAVSDK | Instalaste `mavsdk` 4.x, que es otra API | Usa `mavsdk-grpc` ([D2](06-decisiones.md)) |
 | P | `not found` al arrancar un `.sh` que sí existe | Finales de línea de Windows | `.gitattributes` lo evita; vuelve a clonar |
 
+| V | La cámara va lenta y el simulador ocupa cinco núcleos | Está dibujando en CPU | Resuelto en `docker-compose.yml` (`GALLIUM_DRIVER`, `/usr/lib/wsl`) |
+| V | `Couldn't open display` en el log del simulador | Prueba primero con pantalla y luego sin ella | Inofensivo |
+| V | YOLO ve una persona donde está la sombra del dron | Se parece lo bastante para un umbral bajo | Resuelto: umbral 0,7 ([D17](06-decisiones.md)) |
+| V | Un vehículo sale con dos recuadros | YOLO lo da como "car" y "truck" | Resuelto: se unen si se solapan |
+| V | La primera construcción tarda unos 15 minutos | PyTorch con CUDA ocupa varios GB | Normal. Las siguientes usan la caché |
+| P | `no coincide con el SHA-256 esperado` | El archivo cambió en origen o llegó cortado | Repite. Si persiste, no lo uses y revisa el origen |
+| P | `No aparece ninguna cámara en Gazebo` | El simulador se arrancó con una versión anterior | `stop.ps1` y `start.ps1` |
+
 Si nada encaja, empieza de cero y guarda el log:
 
 ```powershell
