@@ -63,6 +63,8 @@ Con Docker Desktop abierto, desde la raíz del repo:
 | `.\scripts\patrol.ps1 -Route missions/otra.toml` | Patrulla con otra ruta |
 | `.\scripts\patrol.ps1 -Vision` | Patrulla detectando y genera el parte en `data/mission-*` |
 | `.\scripts\patrol.ps1 -React` | Igual que `-Vision`, se para a mirar de cerca cada persona o vehículo y sigue a lo que se mueva |
+| `.\scripts\live.ps1` | Con una patrulla `-Vision` o `-React` en vuelo, enseña en el navegador las imágenes con recuadros y porcentajes |
+| `.\scripts\video.ps1 "C:\ruta\vuelo.mp4"` | Pasa la detección por un vídeo real, a su velocidad. `-Stop` lo cierra |
 | `.\scripts\stop.ps1` | Para todo. Conserva `data/` |
 | `.\scripts\smoke-hito1.ps1` | Reinicia el simulador, vuela y juzga el resultado |
 | `.\scripts\smoke-hito2.ps1` | Seis vuelos en paralelo, uno por escenario. No toca tu simulador |

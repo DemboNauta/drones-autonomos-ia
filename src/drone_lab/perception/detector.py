@@ -24,10 +24,11 @@ class Detection:
 
 
 class YoloDetector:
-    def __init__(self, weights: Path, image_size: int) -> None:
+    def __init__(self, weights: Path, image_size: int, min_confidence: dict[str, float] = MIN_CONFIDENCE) -> None:
         self._model = YOLO(weights)
+        self._min_confidence = min_confidence
         # quantize=16: números de 16 bits, más rápido en GPU y sin diferencia práctica al detectar.
-        self._options = dict(conf=min(MIN_CONFIDENCE.values()), imgsz=image_size, classes=list(LABELS),
+        self._options = dict(conf=min(min_confidence.values()), imgsz=image_size, classes=list(LABELS),
                              device=0, quantize=16, verbose=False)
 
     def detect(self, image: np.ndarray) -> list[Detection]:
@@ -37,11 +38,11 @@ class YoloDetector:
             for box, conf, c in zip(result.boxes.xyxy.tolist(), result.boxes.conf.tolist(),
                                     result.boxes.cls.tolist())
         ]
-        return merge_duplicates(confident(detections))
+        return merge_duplicates(confident(detections, self._min_confidence))
 
 
-def confident(detections: list[Detection]) -> list[Detection]:
-    return [d for d in detections if d.confidence >= MIN_CONFIDENCE[d.label]]
+def confident(detections: list[Detection], min_confidence: dict[str, float] = MIN_CONFIDENCE) -> list[Detection]:
+    return [d for d in detections if d.confidence >= min_confidence[d.label]]
 
 
 def overlap(a: Detection, b: Detection) -> float:
@@ -67,14 +68,14 @@ def merge_duplicates(detections: list[Detection], max_overlap: float = 0.8) -> l
     return kept
 
 
-def annotate(image: np.ndarray, detections: list[Detection]) -> np.ndarray:
+def annotate(image: np.ndarray, detections: list[Detection], colors: dict = COLORS) -> np.ndarray:
     output = image.copy()
     for d in detections:
         x1, y1, x2, y2 = d.box
-        cv2.rectangle(output, (x1, y1), (x2, y2), COLORS[d.label], 2)
+        cv2.rectangle(output, (x1, y1), (x2, y2), colors[d.label], 2)
         text = f"{d.label} {d.confidence:.0%}"
         (width, height), _ = cv2.getTextSize(text, cv2.FONT_HERSHEY_SIMPLEX, 0.6, 2)
         top = max(y1, height + 10)  # que la etiqueta no se salga por arriba
-        cv2.rectangle(output, (x1, top - height - 10), (x1 + width + 6, top), COLORS[d.label], -1)
+        cv2.rectangle(output, (x1, top - height - 10), (x1 + width + 6, top), colors[d.label], -1)
         cv2.putText(output, text, (x1 + 3, top - 5), cv2.FONT_HERSHEY_SIMPLEX, 0.6, (20, 20, 20), 2)
     return output

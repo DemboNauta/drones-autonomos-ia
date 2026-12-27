@@ -26,6 +26,17 @@ Requirements: Windows 11, an NVIDIA GPU, WSL2 and Docker Desktop
 .\scripts\stop.ps1           # stop everything
 ```
 
+To see what the detector sees, with boxes and confidence, in the browser:
+
+```powershell
+.\scripts\live.ps1                               # latest mission, while a -Vision or -React patrol is flying
+.\scripts\video.ps1 "C:\path\flight.mp4"         # recorded real footage, at its original speed
+.\scripts\video.ps1 -Stop                        # close the video viewer
+```
+
+The video viewer uses the same YOLO model and thresholds as the missions, and is only reachable from this PC. Those
+thresholds were tuned in the simulator, so measure again before relying on them with a real camera.
+
 Each milestone has its own end-to-end test, which runs real simulated flights:
 
 ```powershell
