@@ -14,6 +14,7 @@ import cv2
 
 from .detector import MIN_CONFIDENCE, YoloDetector, annotate, confident
 
+MAX_SKIP_S = 0.5  # con más retraso (disco lento, arranque), el vídeo se frena en vez de quedarse en negro
 DOUBTFUL = {label: 0.4 for label in MIN_CONFIDENCE}
 GRAY = {label: (190, 190, 190) for label in MIN_CONFIDENCE}
 PAGE = """<!doctype html><meta charset="utf-8"><title>Detección en vídeo real</title>
@@ -48,6 +49,8 @@ class Player(threading.Thread):
                 self._capture.set(cv2.CAP_PROP_POS_MSEC, second * 1000)
                 done, origin = int(second * self._fps), time.monotonic() - second
             # Fotograma que toca ahora: se descartan los que ya han pasado.
+            late = time.monotonic() - origin - done / self._fps - MAX_SKIP_S
+            origin += max(0.0, late)
             target = max(int((time.monotonic() - origin) * self._fps), done + 1)
             alive = True
             while alive and done < target:
