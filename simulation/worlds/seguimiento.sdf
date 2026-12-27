@@ -1,0 +1,90 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Mundo del hito 6: una persona que camina y dos objetos quietos.
+     Ejes de Gazebo: x = este, y = norte. Los modelos los descarga scripts/fetch-assets.ps1.
+     El nombre del mundo debe coincidir con el del archivo: PX4 lo usa para encontrarlo. -->
+<sdf version="1.9">
+  <world name="seguimiento">
+    <physics type="ode">
+      <max_step_size>0.004</max_step_size>
+      <real_time_factor>1.0</real_time_factor>
+      <real_time_update_rate>250</real_time_update_rate>
+    </physics>
+    <gravity>0 0 -9.8</gravity>
+    <magnetic_field>6e-06 2.3e-05 -4.2e-05</magnetic_field>
+    <atmosphere type="adiabatic"/>
+    <scene>
+      <grid>false</grid>
+      <ambient>0.5 0.5 0.5 1</ambient>
+      <background>0.62 0.76 0.90 1</background>
+      <shadows>true</shadows>
+    </scene>
+    <light name="sun" type="directional">
+      <pose>0 0 500 0 0 0</pose>
+      <cast_shadows>true</cast_shadows>
+      <direction>0.3 0.5 -0.8</direction>
+      <diffuse>0.9 0.9 0.9 1</diffuse>
+      <specular>0.2 0.2 0.2 1</specular>
+    </light>
+    <model name="ground_plane">
+      <static>true</static>
+      <link name="link">
+        <collision name="collision">
+          <geometry><plane><normal>0 0 1</normal><size>1 1</size></plane></geometry>
+        </collision>
+        <visual name="visual">
+          <geometry><plane><normal>0 0 1</normal><size>500 500</size></plane></geometry>
+          <material>
+            <ambient>0.34 0.42 0.30 1</ambient>
+            <diffuse>0.34 0.42 0.30 1</diffuse>
+            <specular>0.05 0.05 0.05 1</specular>
+          </material>
+        </visual>
+      </link>
+    </model>
+
+    <!-- Camina en círculo sin parar. Empieza 8 m al este del centro, mirando al norte.
+         Radio = velocidad / giro = 1,2 / 0,15 = 8 m; una vuelta, 42 s.
+         Sin colisión ni gravedad: solo importa lo que ve la cámara. -->
+    <model name="movil_persona_1">
+      <pose>13 5 0 0 0 1.5708</pose>
+      <link name="link">
+        <gravity>false</gravity>
+        <inertial>
+          <mass>80</mass>
+          <inertia><ixx>28</ixx><iyy>25</iyy><izz>5</izz><ixy>0</ixy><ixz>0</ixz><iyz>0</iyz></inertia>
+        </inertial>
+        <visual name="visual">
+          <pose>0 0 -0.02 0 0 0</pose>
+          <geometry><mesh><uri>model://person_walking/meshes/walking.dae</uri></mesh></geometry>
+        </visual>
+      </link>
+      <plugin filename="gz-sim-velocity-control-system" name="gz::sim::systems::VelocityControl">
+        <initial_linear>1.2 0 0</initial_linear>
+        <initial_angular>0 0 0.15</initial_angular>
+      </plugin>
+    </model>
+
+    <!-- Quietos: al dron le toca inspeccionarlos, pero no seguirlos. -->
+    <include>
+      <name>persona_2</name>
+      <uri>model://person_standing</uri>
+      <pose>2 -20 0 0 0 1.2</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>vehiculo_1</name>
+      <uri>model://suv</uri>
+      <pose>-21 3 0 0 0 2.6</pose>
+      <static>true</static>
+    </include>
+
+    <!-- Mismo origen que el mundo "default" de PX4. -->
+    <spherical_coordinates>
+      <surface_model>EARTH_WGS84</surface_model>
+      <world_frame_orientation>ENU</world_frame_orientation>
+      <latitude_deg>47.397971057728974</latitude_deg>
+      <longitude_deg>8.546163739800146</longitude_deg>
+      <elevation>0</elevation>
+    </spherical_coordinates>
+  </world>
+</sdf>

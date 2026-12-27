@@ -31,6 +31,17 @@ foreach ($model in $models) {
     Expand-Archive "$assets\$folder.zip" "$assets\$folder" -Force
     Remove-Item "$assets\$folder.zip"
 }
+# El coche pide sus texturas a internet en cada arranque del simulador. Si el servidor falla, sale liso
+# y YOLO no lo reconoce. Se usa la que trae el propio modelo; las ruedas, que no la traen, van en negro.
+$mtl = "$assets\hatchback_blue\meshes\hatchback.mtl"
+$text = [IO.File]::ReadAllText($mtl)
+if ($text -match 'https://') {
+    $text = $text -replace 'https://\S+/hatchback\.png', '../materials/textures/hatchback.png'
+    $text = $text -replace '(?m)^\s*map_K[ad] https://\S+/wheels3\.png\r?\n?', ''
+    $body, $wheels = $text -split '(?=newmtl Wheels3)'
+    $wheels = $wheels -replace '(K[ad]) 0\.5882 0\.5882 0\.5882', '$1 0.0500 0.0500 0.0500'
+    [IO.File]::WriteAllText($mtl, $body + $wheels)
+}
 if (-not (Test-Path "$assets\yolo26m.pt")) {
     Write-Host 'Descargando pesos: yolo26m.pt'
     Get-Verified 'https://github.com/ultralytics/assets/releases/download/v8.4.0/yolo26m.pt' "$assets\yolo26m.pt" '401cea9ab23ad19246ff7744859816bc599f350e93c9dd30367b6f0a0745d0b7'

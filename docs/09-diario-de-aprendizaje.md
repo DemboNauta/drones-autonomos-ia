@@ -274,3 +274,64 @@ cosas coincidan.
 
 PX4 está en `HOLD`, así que se queda quieto. Al perder el enlace activa su failsafe y vuelve a casa, como en el hito 2.
 </details>
+
+## Hito 6 · Seguir a quien se mueve (27-12-2026)
+
+### Resultado medido
+
+Una persona camina en círculo a 1,2 m/s. Última ejecución de `smoke-hito6.ps1`:
+
+| Criterio | Resultado |
+|---|---|
+| Duración | 31 s y 36 m, hasta agotar el tiempo previsto |
+| Persona a la vista | 444 de 464 imágenes |
+| Error al situarla | 0,75 m de mediana, 1,05 m el peor |
+| Puntería, tras 3 s | 6,3 grados el peor desvío |
+| Distancia, tras 3 s | 0,3 m el peor desvío sobre 13,5 m |
+| Objetos quietos | Los 2 inspeccionados, ninguno seguido |
+| Programa muerto en pleno seguimiento | PX4 inicia la vuelta a los 2 s y aterriza |
+
+### Qué se aprende
+
+- **Los datos mandan sobre la primera explicación.** El dron no conseguía seguir a nadie. La primera causa supuesta, que tardaba en
+  llegar, era cierta pero no bastaba. Al comparar segundo a segundo la posición real con lo detectado se vio que en la última parada
+  tenía a la persona delante y la ignoraba, porque esperaba a "otra".
+- **Un objeto y su identidad son cosas distintas.** Ver una persona es fácil; saber que es la de antes, no.
+- **Perseguir es predecir.** Apuntar a donde está deja al dron siempre por detrás.
+- **Pensar en qué pasa si el programa se atasca** decide el diseño: por eso se mandan posiciones y no velocidades.
+- **Aflojar un criterio o entenderlo.** La distancia se salía por 0,3 m y, otro día, la puntería por 1,5 grados. En ambos casos solo
+  al empezar, mientras el dron se colocaba. Ahora se le dan 3 s y después se exige más que antes: el vuelo malo conocido sigue suspendiendo.
+- **Los mensajes pueden llegar desordenados.** Un vuelo perfecto se dio por cortado porque "vuelvo a casa" llegó antes que "último
+  punto alcanzado". El fallo llevaba ahí desde el hito 2. Ahora también se mira dónde está el dron ([D30](06-decisiones.md)).
+- **La prueba también puede fallar.** Dos suspensos no eran del dron: a un coche le faltaba la textura, que venía de internet, y una vez
+  la persona no se cruzó con él ([D31 y D32](06-decisiones.md)).
+
+### Pruébalo tú
+
+1. En la misma ventana: `$env:SIM_WORLD = 'seguimiento'`, `.\scripts\start.ps1 -Gui` y `.\scripts\patrol.ps1 -React`. En el mapa del
+   parte, la línea naranja es el recorrido de la persona.
+2. En `reaction.py`, pon `LEAD_S = 0`. ¿Cuánto cambia la distancia al objeto?
+3. En `seguimiento.sdf`, sube la velocidad a 3 y el giro a 0,375 (mismo círculo, corriendo). ¿Aguanta?
+4. Pon `follow_s = 0` en `perimetro.toml`: la inspecciona, pero no la sigue.
+5. Mata el programa en pleno seguimiento con `docker kill drone-lab-control` y mira qué hace el dron.
+
+Al acabar, `Remove-Item Env:SIM_WORLD`.
+
+### Comprobación
+
+<details><summary>1. ¿Por qué no se decide que algo se mueve mientras el dron se acerca?</summary>
+
+Porque la posición calculada cambia al acercarse y al inclinarse el dron, aunque el objeto esté quieto. Parado, ese error casi
+desaparece.
+</details>
+
+<details><summary>2. ¿Qué haría el dron si el programa se atascase y las consignas fueran velocidades?</summary>
+
+MAVSDK repetiría la última velocidad y el dron seguiría avanzando hasta que lo parase la geovalla. Con posiciones, llega al último
+punto y se queda.
+</details>
+
+<details><summary>3. ¿Por qué se conoce la posición real de la persona sin haberla grabado?</summary>
+
+Porque camina en un círculo de radio, velocidad y salida conocidos. Basta el reloj del simulador, que va en cada imagen.
+</details>

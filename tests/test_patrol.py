@@ -1,5 +1,6 @@
 """Validación de rutas y juez de la patrulla, sin simulador."""
 
+import asyncio
 import math
 from dataclasses import replace
 from pathlib import Path
@@ -8,6 +9,7 @@ import pytest
 
 from drone_lab.control.check_patrol import check, closest_passes
 from drone_lab.control.geo import distance_to_edge, inside, to_latlon, to_offset
+from drone_lab.control.mavsdk_drone import MavsdkDrone
 from drone_lab.control.route import find_problems, load_route
 from drone_lab.control.telemetry_log import TelemetryTrack
 
@@ -106,3 +108,37 @@ def test_telemetry_lookup_by_time(tmp_path):
     assert track.at("2026-01-01T10:00:00.040+00:00")["phase"] == "takeoff"
     assert track.at("2026-01-01T10:00:00.300+00:00")["phase"] == "patrol"
     assert track.at("2026-01-01T10:00:02.000+00:00") is None  # demasiado lejos: mejor no inventar
+
+
+def end_of_route(moments):
+    """Lo que dice MavsdkDrone al ver esos instantes, uno cada 0,1 s. Ruta de dos puntos; ya pasó por el primero."""
+    async def run():
+        drone = MavsdkDrone()
+        drone._home, drone._route, drone._route_active = HOME, [(0, 0), (20, 0)], True
+        drone.state.waypoint, drone.state.armed, drone.state.battery_percent = 1, True, 80
+
+        async def telemetry():
+            for position, speed, mode in moments:
+                drone.state.latitude_deg, drone.state.longitude_deg = to_latlon(HOME, position)
+                drone.state.north_m_s, drone.state.east_m_s, drone.state.flight_mode = speed, 0.0, mode
+                await asyncio.sleep(0.15)
+        task = asyncio.create_task(telemetry())
+        await asyncio.sleep(0)
+        completed = await drone.wait_route_end(5)
+        task.cancel()
+        return completed, drone.state.waypoint
+    return asyncio.run(run())
+
+
+def test_route_is_complete_even_if_the_last_waypoint_message_loses_the_race():
+    # Vuelo real del 27-12-2026: PX4 pasó a volver a casa antes de avisar del último punto.
+    assert end_of_route([((17, 0), 2.0, "MISSION"), ((19.8, 0), 0.1, "MISSION"),
+                         ((19.5, 0), -1.0, "RETURN_TO_LAUNCH")]) == (True, 2)
+
+
+@pytest.mark.parametrize("moments", [
+    [((10, 0), 5.0, "MISSION"), ((9, 0), -1.0, "RETURN_TO_LAUNCH")],    # cortada a mitad de tramo
+    [((19.8, 0), 4.0, "MISSION"), ((20, 0), 0.1, "RETURN_TO_LAUNCH")],  # pasaba por allí, sin detenerse
+])
+def test_cut_route_is_not_complete(moments):
+    assert end_of_route(moments) == (False, 1)

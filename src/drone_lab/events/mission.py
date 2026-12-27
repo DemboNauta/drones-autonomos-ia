@@ -43,11 +43,15 @@ class Mission:
     def distance_m(self) -> float:
         return sum(math.dist(a, b) for a, b in zip(self.track, self.track[1:]))
 
-    def inspection(self, event: Event) -> bool | None:
-        """True = visto de cerca, False = se paró y no lo confirmó, None = no se paró."""
-        results = [i["confirmed"] for i in self.inspections if i["label"] == event.label
-                   and math.dist((i["north_m"], i["east_m"]), event.position) <= SAME_OBJECT_M]
-        return any(results) if results else None
+    def inspection(self, event: Event) -> dict | None:
+        """La parada que se hizo ante este evento, o None. Si hubo varias, la mejor."""
+        def places(stop: dict) -> list[Point]:
+            followed = [(n, e) for _, n, e in stop.get("follow", {}).get("track", [])]
+            return [(stop["north_m"], stop["east_m"]), *followed]
+
+        stops = [i for i in self.inspections if i["label"] == event.label
+                 and any(math.dist(p, event.position) <= SAME_OBJECT_M for p in places(i))]
+        return max(stops, key=lambda i: ("follow" in i, i["confirmed"]), default=None)
 
     def latlon(self, event: Event) -> Point:
         return to_latlon(self.home, event.position)

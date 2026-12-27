@@ -26,12 +26,15 @@
 | V | YOLO ve una persona donde está la sombra del dron | Se parece lo bastante para un umbral bajo | Resuelto: umbral 0,7 ([D17](06-decisiones.md)) |
 | V | Un vehículo sale dos veces | YOLO lo da como "car" y "truck", o entero y a medias | Resuelto: se unen ([D19](06-decisiones.md)) |
 | V | `Enlace perdido` en un vuelo de `smoke-hito2.ps1`, visto una vez | Desconocida. Esa máquina movía seis simuladores a la vez | Repite solo ese vuelo con `-Only`. Si persiste, mira su `.sim.log` |
+| V | `PX4 cortó la ruta en el punto 4 de 5` con batería de sobra y la ruta recorrida | El aviso del último punto llegó tarde | Resuelto ([D30](06-decisiones.md)) |
+| V | Un coche no se detecta nunca y en las imágenes sale liso | No se pudo descargar su textura | Resuelto ([D31](06-decisiones.md)). Ejecuta `fetch-assets.ps1` |
 | V | Posición desviada 2-3 m | Rumbo aún sin corregir tras despegar | Resuelto ([D20](06-decisiones.md)) |
 | V | La imagen de percepción se reconstruye entera sin haberla tocado | Git cambió los finales de línea y Docker perdió la caché | Resuelto en `.gitattributes` |
 | P | `el dron no llegó a armar` al generar el parte | El vuelo falló antes de despegar | Mira los mensajes de `patrol.ps1` |
 | P | `La percepción no envía nada` | `patrol --react` lanzado sin percepción | Usa `patrol.ps1 -React`, que arranca ambas |
 | P | `La percepción no responde: se patrulla a ciegas` | YOLO murió o se atascó en vuelo | La patrulla termina sola. Mira el log de percepción |
 | P | Un objeto detectado no recibe parada | Lejos, pegado a la geovalla, con poca batería o agotado `max_stops` | Es lo previsto. Revisa `[react]` en la ruta |
+| P | Una misma persona sale en varios eventos del parte | Se movía y se dejó de ver: no se sabe si es la misma | Es lo previsto ([D28](06-decisiones.md)) |
 | V | La primera construcción tarda unos 15 minutos | PyTorch con CUDA ocupa varios GB | Normal. Las siguientes usan la caché |
 | P | `no coincide con el SHA-256 esperado` | El archivo cambió en origen o llegó cortado | Repite. Si persiste, no lo uses y revisa el origen |
 | P | `No aparece ninguna cámara en Gazebo` | El simulador se arrancó con una versión anterior | `stop.ps1` y `start.ps1` |

@@ -151,11 +151,11 @@ escucha. **Coste:** puede perderse algún mensaje, y solo sirve dentro de la mis
 
 **Alternativa:** modo Offboard, con nuestro programa mandando consignas sin parar. Aquí PX4 sigue llevando la ruta y solo se le
 pide ir a un punto y reanudarla. Si el programa muere en plena parada, PX4 se queda quieto, detecta que falta el enlace y
-vuelve. Seguir a algo en movimiento sí necesitará Offboard.
+vuelve. Seguir a algo en movimiento sí necesita Offboard ([D27](#d27-seguir-con-offboard-y-consignas-de-posición)).
 
 ## D25. PX4 y el piloto mandan más que la reacción
 
-Antes de cada orden se mira el modo de vuelo, y se calla si no es `MISSION` ni `HOLD`. Pero PX4 informa de su modo una vez por
+Antes de cada orden se mira el modo de vuelo, y se calla si no es `MISSION`, `HOLD` u `OFFBOARD`. Pero PX4 informa de su modo una vez por
 segundo: una orden podría cruzarse con una vuelta por batería recién decidida y anularla. Por eso no se empieza ninguna parada
 con menos de 10 puntos sobre el umbral de vuelta. **Límite:** el cruce sigue siendo posible, por menos de un segundo, si es una
 persona quien toma el mando.
@@ -164,6 +164,43 @@ persona quien toma el mando.
 
 El objeto queda centrado en la imagen y el movimiento es fácil de comprobar contra la geovalla. **Coste:** no hay detección de
 obstáculos. Vale en este mundo, que está despejado; en uno real habría que limitar las paradas o añadir sensores.
+
+## D27. Seguir con Offboard y consignas de posición
+
+**Alternativas:** el modo *Follow Me* de PX4, que ya sabe perseguir, o mandar velocidades. Follow Me no deja comprobar cada punto
+contra nuestra geovalla y nuestra vuelta a casa. Y MAVSDK repite la última consigna aunque nuestro programa se atasque: con una
+velocidad, el dron seguiría alejándose; con una posición, llega y se queda. **Coste:** hay que compensar a mano el retraso.
+
+Si el programa muere del todo, dejan de llegar consignas y PX4 vuelve a casa (`COM_OBL_RC_ACT` = 3).
+
+## D28. Un seguimiento corto y limitado
+
+30 segundos y uno por misión: el trabajo es patrullar. Además, **no se reconoce a nadie**: si se pierde a una persona y aparece otra,
+el sistema no sabe si es la misma. Sin ese límite podría pasar la batería persiguiendo a quien ya siguió.
+
+## D29. Reconocer al perdido en la inspección, no en el agrupador
+
+Quien camina y desaparece 3 s reaparece a más de 4 m, y el agrupador lo cuenta como otro. **Alternativa:** aceptar en el
+agrupador distancias mayores cuanto más tiempo pase. Descartada: uniría personas distintas en cualquier patrulla. En una
+inspección el riesgo es pequeño, porque solo se adopta al nuevo como objetivo; si resulta estar quieto, el original sigue pendiente.
+**Coste:** el parte puede mostrar a la misma persona en dos eventos.
+
+## D30. La ruta se da por completa también por la posición
+
+Al acabar, PX4 vuelve a casa solo. Si ese cambio de modo llega antes que el aviso del último punto, la patrulla parece cortada por
+seguridad. En los vuelos grabados el aviso ganaba por 0,1-0,7 s, hasta que en uno perdió. Ahora también vale haber estado parado a
+menos de 1 m del último punto. **Alternativa:** esperar un poco más al aviso. Descartada: no hay un plazo que lo garantice.
+
+## D31. El simulador no pide nada a internet al arrancar
+
+El modelo del coche azul enlazaba sus texturas a un servidor. Un día respondió con un error 502, el coche salió gris y liso, y YOLO
+no lo reconoció ni una vez. `fetch-assets.ps1` cambia ahora esos enlaces por la textura incluida en el modelo.
+**Coste:** las ruedas no la traen y van en negro.
+
+## D32. El encuentro con la persona se sincroniza en la prueba
+
+Camina en círculo, y según el momento del despegue el dron podía no cruzarse con ella. La prueba del hito 6 lanza ahora el programa
+siempre en el mismo punto de su vuelta. **Límite:** así se comprueba cómo la sigue, no cuántas veces la encontraría una patrulla cualquiera.
 
 ## Dos capas de seguridad
 

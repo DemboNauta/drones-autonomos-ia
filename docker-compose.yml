@@ -38,6 +38,7 @@ services:
     volumes:
       - ./simulation:/lab:ro
       - ./simulation/worlds/patrulla.sdf:/opt/px4-gazebo/share/gz/worlds/patrulla.sdf:ro
+      - ./simulation/worlds/seguimiento.sdf:/opt/px4-gazebo/share/gz/worlds/seguimiento.sdf:ro
       - ./simulation/models/x500_mono_cam/model.sdf:/opt/px4-gazebo/share/gz/models/x500_mono_cam/model.sdf:ro
       - /usr/lib/wsl:/usr/lib/wsl:ro
     deploy: *gpu

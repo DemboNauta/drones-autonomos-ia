@@ -65,6 +65,7 @@ Hay que mirar la telemetría para saber si llegó arriba.
 | `COM_LOW_BAT_ACT` | 3 | Batería crítica: volver. De emergencia: aterrizar |
 | `BAT_CRIT_THR`, `BAT_EMERGEN_THR` | de la ruta | Esos dos umbrales |
 | `NAV_DLL_ACT` | 2 | Sin enlace: volver |
+| `COM_OBL_RC_ACT` | 3 | En Offboard y sin consignas: volver |
 
 ## Visión: de la imagen a la detección
 
@@ -108,6 +109,19 @@ Hasta el hito 4 el dron miraba y volaba por separado. Cerrar el bucle es usar lo
 - **Ceder el mando.** Puede haber tres jefes: nuestro programa, los failsafes de PX4 y un piloto. Un programa que repite sus
   órdenes sin mirar el modo de vuelo puede anular una vuelta de emergencia.
 
+## Seguir a algo que se mueve
+
+Perseguir es corregir sin parar: medir dónde está, calcular dónde debería ponerse el dron, mandarlo y volver a medir. Se
+llama **lazo de control**, y aquí da unas diez vueltas por segundo.
+
+- **Consigna** (*setpoint*): el valor que se pide, aquí una posición y un rumbo. PX4 se encarga de alcanzarla.
+- **Retraso:** el dron tarda cerca de un segundo en llegar a la consigna. Si se le manda a donde *está* la persona, va siempre
+  por detrás. Se le manda a donde *estará*.
+- **Velocidad estimada:** la cámara no mide velocidad. Se ajusta una recta a las posiciones del último segundo y medio; su
+  pendiente es la velocidad. Restar solo dos posiciones amplificaría el ruido de cada una.
+- **Modo Offboard:** hasta ahora PX4 volaba solo entre órdenes. Aquí depende de consignas continuas y, si faltan, entra en
+  failsafe. Hay que decidir de antemano qué hará entonces: volver a casa.
+
 ## SQLite
 
 Base de datos en un solo archivo, sin servidor. Se consulta con SQL. La usamos para comparar misiones; para leer una
@@ -149,6 +163,8 @@ porque congela también la telemetría; se usa `await asyncio.sleep()`.
 | CUDA | Plataforma de NVIDIA para calcular en la GPU |
 | EGL | Forma de dibujar con la GPU sin tener pantalla |
 | Cabeceo (*pitch*) / alabeo (*roll*) | Inclinación hacia delante o atrás / hacia los lados |
+| Consigna (*setpoint*) | Valor que se pide alcanzar: posición, rumbo, velocidad |
+| Lazo de control | Medir, corregir y repetir |
 | Inspección | Parada para mirar de cerca un evento durante la patrulla |
 | Latido (*heartbeat*) | Mensaje periódico que solo significa "sigo vivo" |
 | Evento | Un objeto detectado durante la misión, con su posición y horas |

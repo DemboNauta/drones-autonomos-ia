@@ -29,6 +29,8 @@ class Reaction:
     observe_s: float = 4.0
     max_detour_m: float = 15.0  # cuánto puede apartarse en cada parada
     max_stops: int = 10
+    follow_s: float = 30.0      # cuánto seguir a lo que se mueve; 0 = nunca
+    max_follows: int = 1        # por misión
 
 
 @dataclass(frozen=True)
@@ -99,6 +101,8 @@ def find_problems(route: Route) -> list[str]:
         problems.append("react.labels solo admite persona y vehiculo")
     if not (0 < react.observe_s <= 30 and 0 < react.max_detour_m <= 30 and 0 <= react.max_stops <= 50):
         problems.append("react: se requiere 0 < observe_s <= 30, 0 < max_detour_m <= 30 y 0 <= max_stops <= 50")
+    if not (0 <= react.follow_s <= 120 and 0 <= react.max_follows <= 10):
+        problems.append("react: se requiere 0 <= follow_s <= 120 y 0 <= max_follows <= 10")
 
     # No basta con mirar los puntos: el tramo entre dos puede salirse si la valla no es convexa.
     # También se comprueba el retorno directo a casa desde cualquier lugar de la ruta.

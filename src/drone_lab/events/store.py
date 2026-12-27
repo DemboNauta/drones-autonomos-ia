@@ -61,5 +61,5 @@ def save(mission: Mission, path: Path) -> None:
                 [(mission.name, number, e.label, e.observations[0].time_utc, e.observations[-1].time_utc,
                   e.sightings, len(e.observations), max(o.confidence for o in e.observations),
                   *mission.latlon(e), *e.position, e.snapshot.image if e.snapshot else None,
-                  mission.inspection(e))
+                  (mission.inspection(e) or {}).get("confirmed"))
                  for number, e in enumerate(mission.events, 1)])

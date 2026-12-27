@@ -15,7 +15,6 @@ from .store import save
 from .tracker import Event
 
 NAMES = {"persona": "Persona", "vehiculo": "Vehículo"}
-INSPECTED = {True: "Confirmado", False: "Sin confirmar", None: "No"}
 
 
 def clock(time_utc: str) -> str:
@@ -45,6 +44,14 @@ def summary(mission: Mission) -> list[tuple[str, str]]:
     ]
 
 
+def inspected(stop: dict | None) -> str:
+    if stop is None:
+        return "No"
+    if "follow" in stop:
+        return f"Seguido {stop['follow']['end_s'] - stop['follow']['start_s']:.0f} s"
+    return "Confirmado" if stop["confirmed"] else "Sin confirmar"
+
+
 def event_cells(mission: Mission, number: int, event: Event) -> list[str]:
     north, east = event.position
     latitude, longitude = mission.latlon(event)
@@ -53,14 +60,15 @@ def event_cells(mission: Mission, number: int, event: Event) -> list[str]:
         f"{clock(event.observations[0].time_utc)} - {clock(event.observations[-1].time_utc)}",
         str(event.sightings), f"{max(o.confidence for o in event.observations):.0%}",
         f"{north:.1f}, {east:.1f}", f"{latitude:.6f}, {longitude:.6f}",
-        INSPECTED[mission.inspection(event)],
+        inspected(mission.inspection(event)),
     ]
 
 
 HEADERS = ["Evento", "Tipo", "Visto (UTC)", "Avistamientos", "Confianza", "Norte, este (m)", "Latitud, longitud",
            "Visto de cerca"]
 NOTES = ("Posiciones estimadas desde la imagen, suponiendo suelo plano; norte y este se miden desde el despegue. "
-         "Un avistamiento es un periodo sin perder el objeto más de 5 s.")
+         "Un avistamiento es un periodo sin perder el objeto más de 5 s. "
+         "Si el objeto se movía, su posición es solo orientativa, y puede figurar en varios eventos.")
 
 
 def to_markdown(mission: Mission) -> str:
@@ -143,16 +151,20 @@ def map_svg(mission: Mission) -> str:
         marks += (f'<g class="{event.label}"><title>{escape(tip)}</title>'
                   f'<circle class="hit" cx="{x:.1f}" cy="{y:.1f}" r="16"/>{shape}'
                   f'<text x="{x + 12:.1f}" y="{y + 5:.1f}">E{i}</text></g>')
+    followed = "".join(f'<polyline class="followed" points="{path([(n, e) for _, n, e in s["follow"]["track"]])}"/>'
+                       for s in mission.inspections if "follow" in s)
     hx, hy = xy((0, 0))
     bar_y = height - 14
     return f"""<div class="map"><p class="legend">
 <span><svg viewBox="0 0 14 14" class="persona"><circle cx="7" cy="7" r="7"/></svg>Persona</span>
 <span><svg viewBox="0 0 14 14" class="vehiculo"><rect width="14" height="14" rx="2"/></svg>Vehículo</span>
 <span><svg viewBox="0 0 24 14" class="wide"><path class="track" d="M0 7H24"/></svg>Recorrido</span>
+<span><svg viewBox="0 0 24 14" class="wide"><path class="followed" d="M0 7H24"/></svg>Objeto seguido</span>
 <span><svg viewBox="0 0 24 14" class="wide"><path class="fence" d="M0 7H24"/></svg>Geovalla</span></p>
 <svg viewBox="0 0 {width:.0f} {height:.0f}" role="img" aria-label="Plano de la misión">
 <polygon class="fence" points="{path(route.limits.fence)}"/>
 <polyline class="track" points="{path(mission.track)}"/>
+{followed}
 <path class="home" d="M{hx - 6:.1f} {hy:.1f}h12M{hx:.1f} {hy - 6:.1f}v12"/><text x="{hx + 10:.1f}" y="{hy + 18:.1f}">Casa</text>
 {marks}
 <path class="home" d="M14 {bar_y:.0f}h{10 * pixels}"/><text x="{22 + 10 * pixels}" y="{bar_y + 5:.0f}">10 m</text>
@@ -179,6 +191,7 @@ th{color:var(--soft);font-weight:500}
 .legend svg{width:14px;height:14px}.legend svg.wide{width:24px}
 .persona{fill:var(--persona)}.vehiculo{fill:var(--vehiculo)}.map g>:not(text):not(.hit){stroke:var(--surface);stroke-width:2px}
 .hit{fill:transparent}.track{fill:none;stroke:var(--track);stroke-width:2px}
+.followed{fill:none;stroke:var(--persona);stroke-width:3px}
 .fence{fill:none;stroke:var(--soft);stroke-width:1.5px;stroke-dasharray:6 5}.home{fill:none;stroke:var(--ink);stroke-width:2px}
 .shots{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:16px}
 figure{margin:0}figure svg{display:block;width:100%;border-radius:8px}figcaption{margin-top:6px}

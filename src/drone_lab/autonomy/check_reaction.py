@@ -50,6 +50,7 @@ def check_stops(rows: Rows, stops: list[dict], objects: dict[str, tuple[str, flo
         ("ninguna parada ante la nada", not strays, ", ".join(strays) or "todas junto a un objeto real"),
         (f"mira al objeto (< {MAX_AIM_ERROR_DEG} grados)", bool(aims) and max(aims) < MAX_AIM_ERROR_DEG,
          f"peor desvío {max(aims, default=math.inf):.1f} grados"),
+        ("no persigue a nada quieto", not any("follow" in s for s in stops), "todos los objetos están quietos"),
         ("llega y confirma en todas", all(s["arrived"] and s["confirmed"] for s in stops),
          f"{sum(s['confirmed'] for s in stops)} confirmadas, {sum(s['arrived'] for s in stops)} con llegada, "
          f"de {len(stops)}"),

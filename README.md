@@ -1,83 +1,91 @@
-# drone-autonomy-lab
+# drones-autonomos-ia
 
-Laboratorio de autonomía para drones en simulación: un dron que patrulla un perímetro, detecta
-personas y vehículos y genera un parte de misión. Proyecto civil y educativo, sin hardware real.
+A drone autonomy lab that runs entirely in simulation: a drone patrols a perimeter, detects people and vehicles,
+and writes a mission report. It is a civil, educational project with no real hardware.
 
-**Estado:** hitos 1 a 5 completos. El dron patrulla un perímetro dentro de unos límites de seguridad, detecta
-personas y vehículos con YOLO, se para a mirar de cerca lo que encuentra, calcula dónde está y genera un parte de
-misión. Ver el [roadmap](docs/08-roadmap.md).
+**Status:** milestones 1 to 6 are implemented. The drone patrols within safety limits, detects people and vehicles with
+YOLO, stops for a closer look at what it finds, follows what moves, works out where everything is and writes a
+mission report. There is no AI agent, ROS 2 or obstacle avoidance yet. See the [roadmap](docs/08-roadmap.md).
 
-![Detecciones durante una patrulla](docs/img/deteccion.jpg)
+![Detections during a patrol](docs/img/deteccion.jpg)
 
-![Mapa y eventos del parte de misión](docs/img/parte.jpg)
+![Map and events in the mission report](docs/img/parte.jpg)
 
-## Arranque rápido
+## Quick start
 
-Requisitos: Windows 11, GPU NVIDIA, WSL2 y Docker Desktop ([instalación paso a paso](docs/03-instalacion-y-arranque.md)).
+Requirements: Windows 11, an NVIDIA GPU, WSL2 and Docker Desktop
+([step-by-step installation](docs/03-instalacion-y-arranque.md), in Spanish).
 
 ```powershell
-.\scripts\start.ps1 -Gui     # simulador + ventana 3D
-.\scripts\check.ps1          # ¿está todo vivo?
-.\scripts\fly.ps1            # despega a 10 m, espera 20 s y aterriza
-.\scripts\patrol.ps1         # patrulla el perímetro y vuelve a casa
-.\scripts\patrol.ps1 -Vision # igual, con detección y parte de misión
-.\scripts\patrol.ps1 -React  # y además se para a inspeccionar lo que encuentra
-.\scripts\stop.ps1           # parar todo
-.\scripts\smoke-hito1.ps1    # prueba completa del hito 1
-.\scripts\smoke-hito2.ps1    # prueba del hito 2: seis vuelos en paralelo
-.\scripts\smoke-hito3.ps1    # prueba del hito 3: detección y rendimiento
-.\scripts\smoke-hito4.ps1    # prueba del hito 4: eventos, posiciones y parte
-.\scripts\smoke-hito5.ps1    # prueba del hito 5: reacción en vuelo
+.\scripts\start.ps1 -Gui     # simulator + 3D window
+.\scripts\check.ps1          # is everything alive?
+.\scripts\fly.ps1            # take off to 10 m, hover for 20 s and land
+.\scripts\patrol.ps1         # patrol the perimeter and return home
+.\scripts\patrol.ps1 -Vision # same, with detection and a mission report
+.\scripts\patrol.ps1 -React  # also stop to inspect what it finds
+.\scripts\stop.ps1           # stop everything
 ```
 
-## Documentación
+Each milestone has its own end-to-end test, which runs real simulated flights:
 
-| Documento | Contenido |
+```powershell
+.\scripts\smoke-hito1.ps1    # milestone 1: flight from code
+.\scripts\smoke-hito2.ps1    # milestone 2: safety limits, six flights in parallel
+.\scripts\smoke-hito3.ps1    # milestone 3: detection and performance
+.\scripts\smoke-hito4.ps1    # milestone 4: events, positions and report
+.\scripts\smoke-hito5.ps1    # milestone 5: in-flight reaction
+.\scripts\smoke-hito6.ps1    # milestone 6: following a walking person
+```
+
+## Documentation
+
+The detailed documentation and the program output are in Spanish.
+
+| Document | Contents |
 |---|---|
-| [00 Visión y objetivos](docs/00-vision-y-objetivos.md) | Qué construimos y qué queda fuera |
-| [01 Arquitectura](docs/01-arquitectura.md) | Componentes, comunicación y diagrama |
-| [02 Conceptos clave](docs/02-conceptos-clave.md) | PX4, Gazebo, MAVLink, MAVSDK, ROS 2 y glosario |
-| [03 Instalación y arranque](docs/03-instalacion-y-arranque.md) | Instalar, arrancar, parar y verificar |
-| [04 Cómo funciona cada módulo](docs/04-como-funciona-cada-modulo.md) | Entradas, salidas y porqués |
-| [05 Flujo de datos](docs/05-flujo-de-datos.md) | Recorrido de cada dato |
-| [06 Decisiones](docs/06-decisiones.md) | Qué se eligió, qué se descartó y por qué |
-| [07 Problemas frecuentes](docs/07-problemas-frecuentes.md) | Causa y solución |
-| [08 Roadmap](docs/08-roadmap.md) | Hitos y fases futuras |
-| [09 Diario de aprendizaje](docs/09-diario-de-aprendizaje.md) | Qué aprender, probar y comprobar |
+| [00 Vision and goals](docs/00-vision-y-objetivos.md) | What we are building and what is out of scope |
+| [01 Architecture](docs/01-arquitectura.md) | Components, communication and diagram |
+| [02 Key concepts](docs/02-conceptos-clave.md) | PX4, Gazebo, MAVLink, MAVSDK, ROS 2 and glossary |
+| [03 Installation and startup](docs/03-instalacion-y-arranque.md) | Install, start, stop and verify |
+| [04 How each module works](docs/04-como-funciona-cada-modulo.md) | Inputs, outputs and reasons |
+| [05 Data flow](docs/05-flujo-de-datos.md) | The path each piece of data takes |
+| [06 Decisions](docs/06-decisiones.md) | What was chosen, what was rejected and why |
+| [07 Common problems](docs/07-problemas-frecuentes.md) | Cause and solution |
+| [08 Roadmap](docs/08-roadmap.md) | Milestones and future phases |
+| [09 Learning log](docs/09-diario-de-aprendizaje.md) | What to learn, try and check |
 
-## Estructura
+## Structure
 
 ```
-missions/     rutas y límites de cada patrulla (TOML)
-simulation/   simulador PX4 + Gazebo: mundo, cámara y arranque
+missions/     routes and limits of each patrol (TOML)
+simulation/   PX4 + Gazebo simulator: world, camera and startup
 src/drone_lab/
-  control/    vuelo y telemetría
-  perception/ cámara y YOLO
-  events/     eventos, SQLite y parte de misión
-  autonomy/   decisiones en vuelo: qué inspeccionar y desde dónde
-scripts/      arranque, parada y comprobación
-docker/       imágenes de control y de percepción
-tests/        tests unitarios y vuelos que fuerzan los límites
-data/         misiones, telemetría y base de datos (fuera de git)
+  control/    flight and telemetry
+  perception/ camera and YOLO
+  events/     events, SQLite and mission report
+  autonomy/   in-flight decisions: what to inspect, from where and whom to follow
+scripts/      startup, shutdown and checks
+docker/       control and perception images
+tests/        unit tests and flights that push the limits
+data/         missions, telemetry and database (not in git)
 ```
 
-## Versiones y documentación oficial
+## Versions and official documentation
 
-| Componente | Versión | Documentación |
+| Component | Version | Documentation |
 |---|---|---|
-| PX4 | 1.18.0 | [Imágenes SITL](https://docs.px4.io/v1.18/en/simulation/px4_sitl_prebuilt_packages) |
-| Gazebo Harmonic | 8.15.0 (incluido en la imagen) | [gazebosim.org](https://gazebosim.org/docs/harmonic/) |
-| MAVSDK (`mavsdk-grpc`) | 4.6.0 | [Repositorio](https://github.com/mavlink/MAVSDK-Python), [cambio de nombre](https://mavsdk.mavlink.io/main/en/python/migration.html) |
-| PyTorch | 2.14.1 con CUDA 12.6 | [pytorch.org](https://docs.pytorch.org/docs/stable/index.html) |
+| PX4 | 1.18.0 | [SITL images](https://docs.px4.io/v1.18/en/simulation/px4_sitl_prebuilt_packages) |
+| Gazebo Harmonic | 8.15.0 (included in the image) | [gazebosim.org](https://gazebosim.org/docs/harmonic/) |
+| MAVSDK (`mavsdk-grpc`) | 4.6.0 | [Repository](https://github.com/mavlink/MAVSDK-Python), [rename](https://mavsdk.mavlink.io/main/en/python/migration.html) |
+| PyTorch | 2.14.1 with CUDA 12.6 | [pytorch.org](https://docs.pytorch.org/docs/stable/index.html) |
 | Ultralytics YOLO26 | 8.4.254 | [docs.ultralytics.com](https://docs.ultralytics.com/models/yolo26/) |
 | OpenCV | 4.12.0 | [docs.opencv.org](https://docs.opencv.org/4.12.0/) |
 | Python | 3.12 | [docs.python.org](https://docs.python.org/3.12/) |
-| Docker Desktop | 4.103.0 | [Instalación en Windows](https://docs.docker.com/desktop/setup/install/windows-install/) |
+| Docker Desktop | 4.103.0 | [Windows installation](https://docs.docker.com/desktop/setup/install/windows-install/) |
 
-Las imágenes Docker están fijadas también por digest.
+Docker images are also pinned by digest.
 
-## Licencia
+## License
 
-[AGPL-3.0](LICENSE), la misma que Ultralytics YOLO. Los modelos 3D de personas y vehículos son de OpenRobotics
-([Gazebo Fuel](scripts/fetch-assets.ps1), CC0) y se descargan al arrancar; no
-están en el repo.
+[AGPL-3.0](LICENSE), the same as Ultralytics YOLO. The 3D models of people and vehicles are by OpenRobotics
+([Gazebo Fuel](scripts/fetch-assets.ps1), CC0). They are downloaded at startup and are not in the repository.

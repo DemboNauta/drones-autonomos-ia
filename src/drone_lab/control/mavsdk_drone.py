@@ -13,6 +13,7 @@ from mavsdk_grpc.action import ActionError
 from mavsdk_grpc.geofence import FenceType, GeofenceData, GeofenceError, Polygon
 from mavsdk_grpc.geofence import Point as FencePoint
 from mavsdk_grpc.mission import MissionError, MissionItem, MissionPlan
+from mavsdk_grpc.offboard import OffboardError, PositionGlobalYaw
 from mavsdk_grpc.param import ParamError
 
 from .geo import Point, to_latlon, to_offset
@@ -31,7 +32,7 @@ PARAMS_SETTLE_S = 1.5
 GOING_DOWN = ("RETURN_TO_LAUNCH", "LAND")
 
 # Modos en los que este programa puede dar órdenes. En cualquier otro manda PX4 o un piloto.
-OURS = ("MISSION", "HOLD")
+OURS = ("MISSION", "HOLD", "OFFBOARD")
 
 
 @contextmanager
@@ -59,8 +60,10 @@ class MavsdkDrone:
         self._last_position_at: float | None = None
         self._home: Point | None = None  # latitud, longitud
         self._home_amsl_m = 0.0          # altura de casa sobre el nivel del mar
-        self._route_size = 0
+        self._route: list[Point] = []
         self._route_active = False
+        self._at_last_point = False
+        self._tracking = False
         self.state = DroneState()
 
     async def connect(self, timeout_s: float = 30) -> None:
@@ -102,6 +105,7 @@ class MavsdkDrone:
             "GF_ACTION": 3,        # al salir de la geovalla: volver a casa (por defecto solo se detiene)
             "COM_LOW_BAT_ACT": 3,  # batería crítica: volver; emergencia: aterrizar
             "NAV_DLL_ACT": 2,      # sin enlace: volver
+            "COM_OBL_RC_ACT": 3,   # en Offboard y sin consignas (programa muerto): volver
         }
         floats = {
             "GF_MAX_VER_DIST": limits.max_altitude_m,
@@ -164,7 +168,7 @@ class MavsdkDrone:
             )
             for point in points
         ]
-        self._route_size = len(items)
+        self._route = points
         try:
             await self._system.mission.set_return_to_launch_after_mission(True)
             await self._system.mission.upload_mission(MissionPlan(items))
@@ -176,6 +180,7 @@ class MavsdkDrone:
         try:
             self.state.waypoint = 0
             self._route_active = True
+            self._at_last_point = False
             await self._system.mission.start_mission()
         except MissionError as error:
             raise DroneError(f"PX4 no inició la ruta: {error}") from error
@@ -184,8 +189,12 @@ class MavsdkDrone:
     def in_control(self) -> bool:
         return self.state.armed is True and self.state.flight_mode in OURS
 
-    async def go_to(self, point: Point, altitude_m: float, yaw_deg: float, timeout_s: float = 20) -> bool:
-        """Deja la ruta en pausa, va a un punto y se queda mirando a `yaw_deg`. True si llegó."""
+    async def go_to(self, point: Point, altitude_m: float, yaw_deg: float,
+                    interrupt: Callable[[], bool] | None = None, timeout_s: float = 20) -> bool:
+        """Deja la ruta en pausa, va a un punto y se queda mirando a `yaw_deg`. True si llegó.
+
+        Si `interrupt` dice que sí a medio camino, devuelve False para que se le dé otro destino.
+        """
         if not self.in_control:
             return False
         try:
@@ -203,9 +212,42 @@ class MavsdkDrone:
 
         end = time.monotonic() + timeout_s
         # No llegar a tiempo (viento, por ejemplo) no es motivo para abortar la misión.
-        await self._wait_for(lambda s: arrived(s) or not self.in_control or time.monotonic() > end,
+        await self._wait_for(lambda s: arrived(s) or not self.in_control or time.monotonic() > end
+                             or (interrupt is not None and interrupt()),
                              timeout_s + 5, "llegada al punto")
         return self.in_control and arrived(self.state)
+
+    async def track(self, point: Point, altitude_m: float, yaw_deg: float) -> bool:
+        """Consigna de seguimiento: llamar varias veces por segundo. False si ya no mandamos.
+
+        Usa el modo Offboard. MAVSDK repite la última consigna aunque dejemos de llamar, así que se
+        manda una posición y no una velocidad: si este programa se atasca, el dron se queda en ese
+        punto en vez de seguir avanzando.
+        """
+        if not self.in_control or (self._tracking and self.state.flight_mode != "OFFBOARD"):
+            return False
+        offboard = self._system.offboard
+        try:
+            await offboard.set_position_global(PositionGlobalYaw(
+                *to_latlon(self._home, point), altitude_m, yaw_deg, PositionGlobalYaw.AltitudeType.REL_HOME))
+            if not self._tracking:
+                await offboard.start()  # PX4 solo lo acepta si ya hay una consigna
+                await self._wait_for(lambda s: s.flight_mode not in ("HOLD", "MISSION"), 5, "modo Offboard")
+                self._tracking = True
+        except OffboardError as error:
+            raise DroneError(f"PX4 rechazó el seguimiento: {error}") from error
+        return self.state.flight_mode == "OFFBOARD"
+
+    async def stop_tracking(self) -> None:
+        """Se queda quieto donde esté. Si PX4 ya había tomado el control, no manda nada."""
+        self._tracking = False
+        if self.state.flight_mode != "OFFBOARD":
+            return
+        try:
+            await self._system.offboard.stop()
+        except OffboardError as error:
+            raise DroneError(f"PX4 no salió de Offboard: {error}") from error
+        await self._wait_for(lambda s: s.flight_mode != "OFFBOARD", 5, "fin del seguimiento")
 
     async def resume_route(self) -> None:
         """Continúa hacia el punto que tocaba. Si PX4 tomó el control entretanto, no hace nada."""
@@ -226,7 +268,8 @@ class MavsdkDrone:
         Con `interrupt`, devuelve None en cuanto esa función diga que hay algo que hacer antes.
         """
         def ended(s: DroneState) -> bool:
-            return s.waypoint >= self._route_size or s.flight_mode in GOING_DOWN or s.armed is False
+            self._at_last_point = self._at_last_point or self._stopped_at_last_point(s)
+            return s.waypoint >= len(self._route) or s.flight_mode in GOING_DOWN or s.armed is False
 
         interrupted = False
 
@@ -240,13 +283,26 @@ class MavsdkDrone:
         await self._wait_for(finished, timeout_s, "fin de la ruta")
         if interrupted:
             return None
-        completed = self.state.waypoint >= self._route_size
         self._route_active = False
+        if self._at_last_point:
+            self.state.waypoint = len(self._route)
+        completed = self.state.waypoint >= len(self._route)
         if not completed:
             log.warning("PX4 cortó la ruta en el punto %d de %d (modo %s, batería %.0f %%)",
-                        self.state.waypoint, self._route_size, self.state.flight_mode,
+                        self.state.waypoint, len(self._route), self.state.flight_mode,
                         self.state.battery_percent)
         return completed
+
+    def _stopped_at_last_point(self, s: DroneState) -> bool:
+        """Solo le falta el último punto, y está parado encima.
+
+        El contador de PX4 no basta: al acabar vuelve a casa solo, y ese cambio de modo puede llegar
+        antes que el aviso del último punto. Parecería que cortó la ruta por seguridad.
+        """
+        if s.flight_mode != "MISSION" or s.waypoint != len(self._route) - 1:
+            return False
+        here = to_offset(self._home, (s.latitude_deg, s.longitude_deg))
+        return math.dist(here, self._route[-1]) < 1 and math.hypot(s.north_m_s, s.east_m_s) < 0.5
 
     async def return_home(self, timeout_s: float = 120) -> None:
         self._route_active = False

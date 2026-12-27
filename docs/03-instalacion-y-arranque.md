@@ -62,7 +62,7 @@ Con Docker Desktop abierto, desde la raíz del repo:
 | `.\scripts\patrol.ps1 -Laps 2` | Patrulla dos vueltas y vuelve a casa |
 | `.\scripts\patrol.ps1 -Route missions/otra.toml` | Patrulla con otra ruta |
 | `.\scripts\patrol.ps1 -Vision` | Patrulla detectando y genera el parte en `data/mission-*` |
-| `.\scripts\patrol.ps1 -React` | Igual que `-Vision`, y se para a mirar de cerca cada persona o vehículo |
+| `.\scripts\patrol.ps1 -React` | Igual que `-Vision`, se para a mirar de cerca cada persona o vehículo y sigue a lo que se mueva |
 | `.\scripts\stop.ps1` | Para todo. Conserva `data/` |
 | `.\scripts\smoke-hito1.ps1` | Reinicia el simulador, vuela y juzga el resultado |
 | `.\scripts\smoke-hito2.ps1` | Seis vuelos en paralelo, uno por escenario. No toca tu simulador |
@@ -70,6 +70,7 @@ Con Docker Desktop abierto, desde la raíz del repo:
 | `.\scripts\smoke-hito3.ps1` | Dos patrullas con cámara: con objetivos y en un mundo vacío |
 | `.\scripts\smoke-hito4.ps1` | Dos misiones completas con parte, comparadas con las posiciones reales |
 | `.\scripts\smoke-hito5.ps1` | Cuatro patrullas con reacción: con objetivos, vacía, con poca batería y con vuelta forzada |
+| `.\scripts\smoke-hito6.ps1` | Dos seguimientos: uno completo y otro en el que se mata al programa a mitad |
 
 `Ctrl+C` hace **aterrizar** al dron en `fly.ps1` y **volver a casa** en `patrol.ps1`. Espera a que termine: un segundo `Ctrl+C` corta
 también el aterrizaje.
@@ -81,7 +82,7 @@ despegue. Antes de volar se comprueba que la ruta quepa en los límites con holg
 3 m hasta el techo. Si no, el programa explica por qué y no arma.
 
 El bloque `[react]` solo se usa con `-React`: qué clases merecen una parada, cuánto dura, cuánto puede apartarse el dron
-y cuántas paradas hace como máximo. **Ojo:** al inspeccionar, el dron sale de la línea de la ruta. Tiene en cuenta la
+y cuántas paradas hace como máximo. `follow_s` y `max_follows` limitan el seguimiento. **Ojo:** al inspeccionar o seguir, el dron sale de la línea de la ruta. Tiene en cuenta la
 geovalla, pero no ve obstáculos: toda la zona de dentro debe estar despejada a la altura de vuelo.
 
 La batería simulada dura 15 minutos. Para vaciarla antes, por ejemplo en 100 s:
@@ -126,6 +127,12 @@ Para volar en un mundo vacío, antes de arrancar:
 
 ```powershell
 $env:SIM_WORLD = 'default'
+```
+
+Para volar con una persona que camina en círculo, a la que el dron seguirá con `-React`:
+
+```powershell
+$env:SIM_WORLD = 'seguimiento'
 ```
 
 ## Cómo saber que está vivo

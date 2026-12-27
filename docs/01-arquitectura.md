@@ -65,6 +65,9 @@ stateDiagram-v2
   Despegue --> Patrulla
   Patrulla --> Inspección: evento nuevo (con -React)
   Inspección --> Patrulla: observado
+  Inspección --> Seguimiento: se mueve
+  Seguimiento --> Patrulla: tiempo agotado o perdido
+  Seguimiento --> Vuelta: PX4 o un piloto toman el mando
   Inspección --> Vuelta: PX4 o un piloto toman el mando
   Patrulla --> Vuelta: ruta completa
   Patrulla --> Vuelta: Ctrl+C
@@ -77,7 +80,7 @@ stateDiagram-v2
 ## Quién manda durante una inspección
 
 Un solo bucle, en `patrol.py`, da las órdenes: o espera a que acabe la ruta, o inspecciona. Nunca las dos cosas a la vez.
-Antes de cada orden mira el modo de vuelo. Si no es de los suyos (`MISSION` o `HOLD`), es que manda PX4 o una persona, y
+Antes de cada orden mira el modo de vuelo. Si no es de los suyos (`MISSION`, `HOLD` u `OFFBOARD`), es que manda PX4 o una persona, y
 calla. Los límites siguen en PX4: el código nuevo solo elige puntos dentro de ellos.
 
 ## Percepción separada del vuelo

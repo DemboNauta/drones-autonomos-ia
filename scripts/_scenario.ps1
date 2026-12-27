@@ -1,6 +1,6 @@
 # Ejecuta UN escenario en su propio simulador. Lo llama Invoke-Scenarios (_common.ps1).
 param(
-    [Parameter(Mandatory)][ValidateSet('patrol', 'fence', 'altitude', 'battery', 'link', 'cancel', 'vision', 'vision-empty', 'mission', 'mission-empty', 'react', 'react-empty', 'react-battery', 'react-takeover')][string]$Name,
+    [Parameter(Mandatory)][ValidateSet('patrol', 'fence', 'altitude', 'battery', 'link', 'cancel', 'vision', 'vision-empty', 'mission', 'mission-empty', 'react', 'react-empty', 'react-battery', 'react-takeover', 'follow', 'follow-kill')][string]$Name,
     [Parameter(Mandatory)][string]$Out
 )
 . "$PSScriptRoot\_common.ps1"
@@ -10,7 +10,7 @@ $env:COMPOSE_PROJECT_NAME = "drone-lab-test-$Name"
 $env:QGC_LINK = '0'   # un QGroundControl abierto mantendria vivo el enlace
 $env:SIM_BAT_DRAIN = if ($Name -in 'battery', 'react-battery') { '100' } else { '900' }
 # Solo estos escenarios necesitan personas y vehiculos; el resto vuela en un mundo vacio.
-$env:SIM_WORLD = if ($Name -in 'vision', 'mission', 'react', 'react-battery', 'react-takeover') { 'patrulla' } else { 'default' }
+$env:SIM_WORLD = if ($Name -like 'follow*') { 'seguimiento' } elseif ($Name -in 'vision', 'mission', 'react', 'react-battery', 'react-takeover') { 'patrulla' } else { 'default' }
 $csv = "$Out/$Name.csv"
 $sim = "$env:COMPOSE_PROJECT_NAME-sim"
 $pilot = "$env:COMPOSE_PROJECT_NAME-pilot"
@@ -27,6 +27,18 @@ function Start-PatrolInBackground {
     }
     Write-Output '[FALLO] la patrulla no llego al primer punto'
     return $false
+}
+
+# La persona camina en circulo, una vuelta cada 41,9 s, y el dron solo la ve si coincide con ella al salir.
+# Se lanza el programa siempre en el mismo punto de la vuelta para que el encuentro no dependa del azar.
+function Wait-Walker {
+    $lap = 2 * [math]::PI / 0.15   # velocidad de giro de movil_persona_1 en seguimiento.sdf
+    $launch = 24                   # el programa tarda unos 21 s en empezar la ruta: la empieza hacia el 45
+    $stats = (docker exec $sim timeout 5 gz topic -e -n 1 -t /stats) -join ' '
+    if ($stats -notmatch 'sim_time\s*\{\s*sec:\s*(\d+)') { throw 'no se pudo leer el reloj del simulador' }
+    $wait = ($launch - [int]$Matches[1]) % $lap
+    if ($wait -lt 0) { $wait += $lap }
+    Start-Sleep -Milliseconds ([int](1000 * $wait))
 }
 
 $code = 1
@@ -74,12 +86,28 @@ try {
                 Invoke-Control drone_lab.events.check_events $folder "$folder/missions.db" @world; $code = $LASTEXITCODE
             }
         }
-        { $_ -like 'react*' } {
+        'follow-kill' {
+            docker compose --profile tools run -d --name $eyes perception drone_lab.perception.watch --out "$Out/$Name" | Out-Null
+            if (-not (Wait-Log $eyes 'Vigilando' 120)) { docker logs $eyes; throw 'la percepcion no arranco' }
+            Wait-Walker
+            docker compose --profile tools run -d --name $pilot control drone_lab.control.patrol --react --csv $csv | Out-Null
+            $chasing = $false
+            foreach ($i in 1..240) {
+                if ((Test-Path $csv) -and ((Get-Content $csv -Tail 1) -match ',OFFBOARD,')) { $chasing = $true; break }
+                Start-Sleep -Milliseconds 500
+            }
+            if (-not $chasing) { docker logs $pilot; throw 'nunca llego a seguir a nadie' }
+            Start-Sleep 3
+            docker kill $pilot | Out-Null
+            docker exec $sim sh /lab/watch_failsafe.sh; $code = $LASTEXITCODE
+        }
+        { $_ -like 'react*' -or $_ -eq 'follow' } {
             $folder = "$Out/$Name"
             $csv = "$folder/telemetry.csv"
             docker compose --profile tools run -d --name $eyes perception drone_lab.perception.watch --out $folder | Out-Null
             if (-not (Wait-Log $eyes 'Vigilando' 120)) { docker logs $eyes; throw 'la percepcion no arranco' }
             $laps = if ($Name -eq 'react-battery') { 3 } else { 1 }
+            if ($Name -eq 'follow') { Wait-Walker }
             docker compose --profile tools run -d --name $pilot control drone_lab.control.patrol --react --laps $laps --csv $csv | Out-Null
             if ($Name -eq 'react-takeover') {
                 # En plena parada, alguien ordena volver, como desde una emisora o QGroundControl.
@@ -101,6 +129,10 @@ try {
             $judges = @(
                 switch ($Name) {
                     'react-battery' { , @('drone_lab.control.check_patrol', 'battery', $csv, '--laps', '3') }
+                    'follow' {
+                        , @('drone_lab.autonomy.check_follow', $folder, '--world', 'simulation/worlds/seguimiento.sdf')
+                        , @('drone_lab.control.check_patrol', 'patrol', $csv)
+                    }
                     'react-takeover' {
                         , @('drone_lab.autonomy.check_reaction', $csv, '--takeover')
                         , @('drone_lab.control.check_patrol', 'takeover', $csv)

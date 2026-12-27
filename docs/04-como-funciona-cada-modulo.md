@@ -38,6 +38,7 @@ Ideas importantes:
 - **`go_to`** pausa la ruta, va a un punto y se queda mirando hacia un rumbo. No llegar a tiempo no es un error: se
   devuelve `False` y la misión sigue.
 - **`resume_route`** continúa hacia el punto que tocaba.
+- **`track`** manda una consigna de seguimiento y **`stop_tracking`** termina, quieto en el sitio.
 - **`in_control`** dice si el modo de vuelo permite dar órdenes. Las dos anteriores no hacen nada si es falso.
 - **`return_home`** no manda nada si PX4 ya está bajando: con batería de emergencia, pedirle volver sería
   peor.
@@ -125,7 +126,7 @@ El programa que une cámara y detector.
 
 ## `simulation/worlds/` y `simulation/models/`
 
-`patrulla.sdf` coloca tres personas y cuatro vehículos junto a la ruta. `x500_mono_cam` es el dron de PX4 con
+`seguimiento.sdf` tiene una persona que camina en círculo, sin colisión ni gravedad, y dos objetos quietos. `patrulla.sdf` coloca tres personas y cuatro vehículos junto a la ruta. `x500_mono_cam` es el dron de PX4 con
 nuestra cámara: 1280x720, 15 Hz e inclinada 40° hacia abajo. Docker lo monta encima del original.
 
 ## `scripts/fetch-assets.ps1`
@@ -191,3 +192,21 @@ uno, a menos de 2 m, con captura y en el parte.
 
 Compara cada parada con la posición real del objeto y con hacia dónde miraba el dron. Con `--takeover` juzga otra cosa: que,
 cuando se ordena volver en plena parada, el programa no recupere el mando.
+
+## Seguimiento: `_follow`, en `autonomy/reaction.py`
+
+- **Acercarse a quien se mueve:** `_approach` corrige el destino por el camino si el objeto ya no está donde estaba.
+- **Recuperarlo:** al girar, el dron lo pierde de vista unos segundos y el agrupador lo cuenta después como evento nuevo.
+  `_reacquire` busca uno igual, visible ahora y a una distancia que haya podido andar, y pasa a mirarlo.
+- **Cuándo empieza:** con el dron ya parado, si está confirmado y va a más de 0,5 m/s durante 2 s. En marcha, el error de
+  posición parecería movimiento.
+- **Qué hace, 10 veces por segundo:** estima velocidad, predice dónde estará en un segundo, calcula desde dónde verlo centrado y
+  manda ese punto, a 5 m como mucho del dron para no correr demasiado.
+- **Junto a la geovalla:** si el punto no es seguro, espera en el último que lo era y solo gira.
+- **Cuándo acaba:** `follow_s` cumplidos, 3 s sin verlo, batería cerca del umbral, o PX4 o un piloto al mando. Queda escrito en
+  `telemetry.inspections.jsonl`, con el recorrido del objeto.
+
+## `autonomy/check_follow.py`
+
+Calcula dónde estaba de verdad la persona en cada instante, con la fórmula de su círculo y el reloj del simulador. Con eso juzga
+si el dron la situaba bien, le apuntaba y mantenía la distancia, y que no siguiera a lo que está quieto.

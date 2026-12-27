@@ -128,7 +128,13 @@ sequenceDiagram
   I-->>N: sí
   N->>P: ir al punto de vista (pausa la ruta)
   P-->>N: llegada
-  I->>I: observa 4 s: ¿confirmado?
+  I->>I: observa 4 s: ¿confirmado? ¿se mueve?
+  opt se mueve
+    loop 10 veces por segundo, hasta follow_s
+      I->>P: consigna: posición y rumbo (Offboard)
+      P-->>I: telemetría
+    end
+  end
   N->>P: reanudar la ruta
   Note over N,P: si el modo pasa a RETURN_TO_LAUNCH, no se manda nada más
 ```
@@ -141,7 +147,7 @@ Son como mucho 100 ms.
 | Archivo | Contenido |
 |---|---|
 | `telemetry.csv` | El vuelo, 10 filas por segundo |
-| `telemetry.inspections.jsonl` | Las paradas, si se voló con `-React`: dónde, si llegó, en cuántas imágenes se vio y si se confirmó |
+| `telemetry.inspections.jsonl` | Las paradas, si se voló con `-React`: dónde, si llegó, en cuántas imágenes se vio, si se confirmó y el recorrido si se siguió |
 | `detections.jsonl`, `frames/` | Lo que vio YOLO |
 | `metrics.json` | FPS y latencias |
 | `report.md`, `report.html` | El parte |

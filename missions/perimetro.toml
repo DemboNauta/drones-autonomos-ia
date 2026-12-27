@@ -19,3 +19,5 @@ labels = ["persona", "vehiculo"]
 observe_s = 4          # tiempo parado mirando cada objeto
 max_detour_m = 15      # cuánto puede apartarse en cada parada
 max_stops = 10         # por misión
+follow_s = 30          # si se mueve, cuánto seguirlo; 0 = nunca
+max_follows = 1        # por misión

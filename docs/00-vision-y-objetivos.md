@@ -30,10 +30,10 @@ Un dron **simulado** que vigila e inspecciona un perímetro por sí mismo:
 | Hito | Resultado |
 |---|---|
 | 5 | Reaccionar en vuelo: pararse a mirar de cerca cada persona o vehículo y seguir la ruta |
+| 6 | Seguir un rato a lo que se mueve, manteniéndolo centrado |
 
 ## Qué queda fuera de momento
 
-- **Seguir objetivos en movimiento.** Es el siguiente paso.
 - **ROS 2, navegación sin GPS y órdenes en lenguaje natural (MCP).** La arquitectura los tiene en cuenta.
 - **Hardware real.** Volar de verdad exige además normativa, seguro y pruebas de seguridad.
 - **Identificar personas.** El sistema distingue "persona" de "vehículo", no quién es quién.
