@@ -24,17 +24,19 @@ class Detection:
 
 
 class YoloDetector:
-    def __init__(self, weights: Path, image_size: int, min_confidence: dict[str, float] = MIN_CONFIDENCE) -> None:
+    def __init__(self, weights: Path, image_size: int, min_confidence: dict[str, float] = MIN_CONFIDENCE,
+                 labels: dict[int, str] = LABELS) -> None:
         self._model = YOLO(weights)
         self._min_confidence = min_confidence
+        self._labels = labels
         # quantize=16: números de 16 bits, más rápido en GPU y sin diferencia práctica al detectar.
-        self._options = dict(conf=min(min_confidence.values()), imgsz=image_size, classes=list(LABELS),
+        self._options = dict(conf=min(min_confidence.values()), imgsz=image_size, classes=list(labels),
                              device=0, quantize=16, verbose=False)
 
     def detect(self, image: np.ndarray) -> list[Detection]:
         result = self._model.predict(image, **self._options)[0]
         detections = [
-            Detection(LABELS[int(c)], result.names[int(c)], float(conf), tuple(int(v) for v in box))
+            Detection(self._labels[int(c)], result.names[int(c)], float(conf), tuple(int(v) for v in box))
             for box, conf, c in zip(result.boxes.xyxy.tolist(), result.boxes.conf.tolist(),
                                     result.boxes.cls.tolist())
         ]

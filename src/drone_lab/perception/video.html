@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="es">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Detección en vídeo real</title>
+<style>
+  :root { --person: #ffaa3c; --vehicle: #3caaff; --animal: #6ddc7a; --doubt: #bebebe; --ink: #eef1ee; --dim: #929b95; --line: #2a302d; }
+  * { box-sizing: border-box; }
+  body { margin: 0; height: 100vh; display: flex; flex-direction: column; background: #0d100f; color: var(--ink);
+         font: 15px/1.4 "Segoe UI Variable", "Segoe UI", system-ui, sans-serif; font-variant-numeric: tabular-nums; }
+  header, footer { padding: 12px 20px; background: #141817; }
+  header { display: flex; flex-wrap: wrap; gap: 6px 20px; align-items: center; border-bottom: 1px solid var(--line); }
+  h1 { margin: 0; font-size: 15px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; }
+  #speed { margin-left: auto; color: var(--dim); }
+  main { flex: 1; min-height: 0; position: relative; cursor: pointer; }
+  main img { width: 100%; height: 100%; object-fit: contain; display: block; }
+  #notice { position: absolute; inset: 0; margin: auto; width: max-content; max-width: 90%; height: max-content;
+            padding: 10px 18px; border-radius: 8px; background: #0d100fd9; }
+  footer { border-top: 1px solid var(--line); }
+  .row { display: flex; align-items: center; gap: 14px; }
+  button { flex: none; width: 42px; height: 42px; padding: 0; border: 0; border-radius: 50%; cursor: pointer;
+           background: var(--ink); color: #0d100f; }
+  button:hover { background: #fff; }
+  button.plain { background: none; color: var(--dim); }
+  button.plain:hover { color: var(--ink); }
+  button svg { width: 20px; height: 20px; fill: currentColor; display: block; margin: auto; }
+  :focus-visible { outline: 2px solid var(--person); outline-offset: 3px; }
+  input { flex: 1; min-width: 0; height: 20px; margin: 0; background: none; cursor: pointer; appearance: none; }
+  input::-webkit-slider-runnable-track { height: 4px; border-radius: 2px;
+    background: linear-gradient(to right, var(--ink) var(--at, 0%), #3a423e var(--at, 0%)); }
+  input::-webkit-slider-thumb { appearance: none; width: 14px; height: 14px; margin-top: -5px; border-radius: 50%;
+    background: var(--ink); }
+  input::-moz-range-track { height: 4px; border-radius: 2px; background: #3a423e; }
+  input::-moz-range-progress { height: 4px; border-radius: 2px; background: var(--ink); }
+  #clock { flex: none; }
+  .counts { display: flex; flex-wrap: wrap; gap: 4px 24px; margin: 10px 0 0; padding: 0; list-style: none; color: var(--dim); }
+  .counts li::before { content: ""; display: inline-block; width: 10px; height: 10px; margin-right: 8px;
+    border: 2px solid var(--c); border-radius: 2px; }
+  .counts b { color: var(--ink); font-weight: 600; }
+  .counts .keys { margin-left: auto; }
+  .counts .keys::before { display: none; }
+  [hidden] { display: none !important; }
+  @media (max-width: 700px) { .counts .keys { display: none; } header, footer { padding: 10px 14px; } }
+</style>
+<header><h1 id="name">Detección en vídeo real</h1><span id="speed"></span></header>
+<main id="screen"><img id="image" src="/stream" alt="Vídeo con las detecciones"><div id="notice">Preparando el vídeo…</div></main>
+<footer>
+  <div class="row">
+    <button id="play" aria-label="Pausar"><svg viewBox="0 0 24 24"><path id="icon"/></svg></button>
+    <input id="bar" type="range" min="0" step="0.1" value="0" aria-label="Posición en el vídeo">
+    <span id="clock">0:00 / 0:00</span>
+    <button id="full" class="plain" aria-label="Pantalla completa"><svg viewBox="0 0 24 24"><path d="M4 4h6v2H6v4H4zm10 0h6v6h-2V6h-4zM4 14h2v4h4v2H4zm14 0h2v6h-6v-2h4z"/></svg></button>
+  </div>
+  <ul class="counts">
+    <li style="--c:var(--person)"><b id="people">0</b> personas (70 % o más)</li>
+    <li style="--c:var(--vehicle)"><b id="vehicles">0</b> vehículos (40 % o más)</li>
+    <li style="--c:var(--animal)"><b id="animals">0</b> animales (50 % o más)</li>
+    <li style="--c:var(--doubt)"><b id="doubtful">0</b> dudosos (por debajo de su mínimo)</li>
+    <li class="keys">Espacio: pausar. Flechas: 5 segundos</li>
+  </ul>
+</footer>
+<script>
+const $ = id => document.getElementById(id);
+const PLAY = 'M8 5v14l11-7z', PAUSE = 'M6 5h4v14H6zM14 5h4v14h-4z';
+let state = null, dragging = false, lost = false;
+
+const clock = s => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
+
+function place(second) {
+  $('bar').value = second;
+  $('bar').style.setProperty('--at', 100 * second / state.duration + '%');
+  $('clock').textContent = clock(second) + ' / ' + clock(state.duration);
+}
+
+function show() {
+  document.title = $('name').textContent = state.name;
+  $('speed').textContent = state.paused ? 'En pausa' : `YOLO ${state.yolo_ms} ms, ${state.rate} imágenes/s`;
+  $('icon').setAttribute('d', state.paused ? PLAY : PAUSE);
+  $('play').setAttribute('aria-label', state.paused ? 'Seguir' : 'Pausar');
+  for (const key of ['people', 'vehicles', 'animals', 'doubtful']) $(key).textContent = state[key];
+  $('bar').max = state.duration;
+  $('notice').hidden = state.ready;
+  if (!dragging) place(state.second);
+}
+
+async function refresh() {
+  try {
+    state = await (await fetch('/state')).json();
+    if (lost) { $('image').src = '/stream?' + Date.now(); $('notice').textContent = 'Preparando el vídeo…'; lost = false; }
+    show();
+  } catch {
+    lost = true;
+    $('notice').textContent = 'El visor está cerrado. Vuelve a lanzar video.ps1.';
+    $('notice').hidden = false;
+  }
+}
+
+async function post(path) { try { await fetch(path, { method: 'POST' }); } catch {} refresh(); }
+const toggle = () => post('/pause');
+const seek = second => post('/seek?' + Math.min(Math.max(second, 0), state.duration));
+const fullscreen = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
+
+$('play').onclick = $('screen').onclick = toggle;
+$('full').onclick = fullscreen;
+$('bar').oninput = e => { dragging = true; place(+e.target.value); };
+$('bar').onchange = async e => { await seek(+e.target.value); dragging = false; };
+document.onkeydown = e => {
+  if (!state || e.ctrlKey || e.altKey || e.metaKey) return;
+  if (e.code === 'Space') { e.preventDefault(); if (!e.repeat) toggle(); }
+  if (e.code === 'ArrowLeft' || e.code === 'ArrowRight') {
+    e.preventDefault(); seek(state.second + (e.code === 'ArrowLeft' ? -5 : 5));
+  }
+};
+document.onkeyup = e => { if (e.code === 'Space') e.preventDefault(); };
+(async function loop() { await refresh(); setTimeout(loop, 250); })();
+</script>
+</html>

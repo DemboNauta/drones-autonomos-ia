@@ -34,7 +34,8 @@ To see what the detector sees, with boxes and confidence, in the browser:
 .\scripts\video.ps1 -Stop                        # close the video viewer
 ```
 
-The video viewer uses the same YOLO model and thresholds as the missions, and is only reachable from this PC. Those
+The video viewer has playback controls and is only reachable from this PC. It uses the same YOLO model and thresholds as
+the missions, and also marks animals, which missions ignore. Those
 thresholds were tuned in the simulator, so measure again before relying on them with a real camera.
 
 Each milestone has its own end-to-end test, which runs real simulated flights:
